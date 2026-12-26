@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
 )
@@ -140,36 +141,62 @@ func loadStoredQuestions(ctx context.Context, tx *sql.Tx) (map[string]storedQues
 	return stored, rows.Err()
 }
 
-// saveQuestion inserts or updates a question and replaces its options.
+// saveQuestion inserts or updates a question with its options.
 func saveQuestion(ctx context.Context, tx *sql.Tx, q question.Question, subjectID int64, hash string) error {
-	var imagePath, imageAlt sql.NullString
-	if q.Image != nil {
-		imagePath = sql.NullString{String: q.Image.Path, Valid: true}
-		imageAlt = sql.NullString{String: q.Image.Alt, Valid: true}
-	}
+	imagePath, imageAlt := imageColumns(q.Image)
+	explanationPath, explanationAlt := imageColumns(q.ExplanationImage)
 
 	const save = `
-		INSERT INTO questions (external_id, subject_id, prompt_html, image_path, image_alt, explanation_html, content_hash)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO questions (external_id, subject_id, prompt_html, image_path, image_alt,
+		                       explanation_html, explanation_image_path, explanation_image_alt, content_hash)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (external_id) DO UPDATE SET
-			subject_id       = excluded.subject_id,
-			prompt_html      = excluded.prompt_html,
-			image_path       = excluded.image_path,
-			image_alt        = excluded.image_alt,
-			explanation_html = excluded.explanation_html,
-			content_hash     = excluded.content_hash,
-			archived_at      = NULL
+			subject_id             = excluded.subject_id,
+			prompt_html            = excluded.prompt_html,
+			image_path             = excluded.image_path,
+			image_alt              = excluded.image_alt,
+			explanation_html       = excluded.explanation_html,
+			explanation_image_path = excluded.explanation_image_path,
+			explanation_image_alt  = excluded.explanation_image_alt,
+			content_hash           = excluded.content_hash,
+			archived_at            = NULL
 		RETURNING id`
 	var id int64
 	err := tx.QueryRowContext(ctx, save,
-		q.ID, subjectID, q.PromptHTML, imagePath, imageAlt, q.ExplanationHTML, hash).Scan(&id)
+		q.ID, subjectID, q.PromptHTML, imagePath, imageAlt,
+		q.ExplanationHTML, explanationPath, explanationAlt, hash).Scan(&id)
 	if err != nil {
 		return err
 	}
 	return replaceOptions(ctx, tx, id, q.Options)
 }
 
+// imageColumns and imageOrNil convert between an optional image and its two
+// columns.
+func imageColumns(img *question.Image) (path, alt sql.NullString) {
+	if img == nil {
+		return path, alt
+	}
+	return sql.NullString{String: img.Path, Valid: true}, sql.NullString{String: img.Alt, Valid: true}
+}
+
+func imageOrNil(path, alt sql.NullString) *question.Image {
+	if !path.Valid {
+		return nil
+	}
+	return &question.Image{Path: path.String, Alt: alt.String}
+}
+
+// replaceOptions does nothing when the options are the same, as past answers
+// refer to them: a new image must not make the app forget what was chosen.
 func replaceOptions(ctx context.Context, tx *sql.Tx, questionID int64, options []question.Option) error {
+	stored, err := loadOptions(ctx, tx, questionID)
+	if err != nil {
+		return fmt.Errorf("load options: %w", err)
+	}
+	if slices.Equal(stored, options) {
+		return nil
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM options WHERE question_id = ?`, questionID); err != nil {
 		return fmt.Errorf("delete options: %w", err)
 	}
@@ -180,6 +207,24 @@ func replaceOptions(ctx context.Context, tx *sql.Tx, questionID int64, options [
 		}
 	}
 	return nil
+}
+
+func loadOptions(ctx context.Context, tx *sql.Tx, questionID int64) ([]question.Option, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT html, is_correct FROM options WHERE question_id = ? ORDER BY position`, questionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var options []question.Option
+	for rows.Next() {
+		var o question.Option
+		if err := rows.Scan(&o.HTML, &o.Correct); err != nil {
+			return nil, err
+		}
+		options = append(options, o)
+	}
+	return options, rows.Err()
 }
 
 func archiveQuestion(ctx context.Context, tx *sql.Tx, id int64) error {

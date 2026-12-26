@@ -80,12 +80,13 @@ func testBank() question.Bank {
 	}}}
 	for _, id := range []string{"met-001", "met-002", "met-003"} {
 		bank.Questions = append(bank.Questions, question.Question{
-			ID:              id,
-			SubjectSlug:     "meteorologia",
-			PromptHTML:      "<p>Che <em>nube</em> è?</p>",
-			Image:           &question.Image{Path: "meteorologia/images/una nube.png", Alt: "Una nube"},
-			Options:         []question.Option{{HTML: "Errata"}, {HTML: "Giusta", Correct: true}},
-			ExplanationHTML: "<p>Perché sì.</p>",
+			ID:               id,
+			SubjectSlug:      "meteorologia",
+			PromptHTML:       "<p>Che <em>nube</em> è?</p>",
+			Image:            &question.Image{Path: "meteorologia/images/una nube.png", Alt: "Una nube"},
+			Options:          []question.Option{{HTML: "Errata"}, {HTML: "Giusta", Correct: true}},
+			ExplanationHTML:  "<p>Perché sì.</p>",
+			ExplanationImage: &question.Image{Path: "meteorologia/images/disegno.png", Alt: "Perché sì, in figura"},
 		})
 	}
 	return bank

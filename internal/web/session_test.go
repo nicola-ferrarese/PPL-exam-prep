@@ -275,7 +275,14 @@ func TestImages(t *testing.T) {
 
 	question := b.startPractice() + "/questions/1"
 	b.get(question).wantPage(t, http.StatusOK, `src="`+image+`" alt="Una nube"`)
-	b.get(image).wantPage(t, http.StatusOK, "picture")
+	p := b.get(image)
+	p.wantPage(t, http.StatusOK, "picture")
+	if got, want := p.header.Get("Cache-Control"), "private, no-cache"; got != want {
+		t.Errorf("Cache-Control = %q, want %q", got, want)
+	}
+
+	b.answer(question, "Errata")
+	b.get(question).wantPage(t, http.StatusOK, `src="/images/meteorologia/images/disegno.png" alt="Perché sì, in figura"`)
 
 	for _, path := range []string{
 		"/images/meteorologia/nubi.md", // contains the answers

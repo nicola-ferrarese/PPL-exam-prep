@@ -10,10 +10,11 @@ import (
 // Question is a question as it is asked: unlike question.Question, which
 // describes the Markdown, its options can be identified and shuffled.
 type Question struct {
-	PromptHTML      string
-	Image           *question.Image // nil when there is no image
-	Options         []Option
-	ExplanationHTML string // empty when there is no explanation
+	PromptHTML       string
+	Image            *question.Image // nil when there is no image
+	Options          []Option
+	ExplanationHTML  string          // empty when there is no explanation
+	ExplanationImage *question.Image // nil when there is no image
 }
 
 // Option is one possible answer.

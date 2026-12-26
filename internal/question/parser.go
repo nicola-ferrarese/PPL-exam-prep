@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"path"
 	"regexp"
+	"strings"
 
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
@@ -108,6 +109,10 @@ func (p *parser) addBlock(q *Question, block ast.Node) {
 		p.addImage(q, img, at)
 		return
 	}
+	if block.Kind() == ast.KindBlockquote {
+		p.addExplanation(q, block)
+		return
+	}
 	p.rejectUnsupported(block)
 
 	hasOptions := len(q.Options) > 0
@@ -118,12 +123,6 @@ func (p *parser) addBlock(q *Question, block ast.Node) {
 			return
 		}
 		q.Options = p.parseOptions(block)
-	case block.Kind() == ast.KindBlockquote:
-		if !hasOptions {
-			p.problems.add(at, "the explanation must come after the options")
-			return
-		}
-		q.ExplanationHTML += p.renderChildren(block)
 	case hasOptions:
 		p.problems.add(at, `unexpected text after the options; start explanations with ">"`)
 	default:
@@ -136,14 +135,41 @@ func (p *parser) addImage(q *Question, img *ast.Image, at Location) {
 	case q.Image != nil:
 		p.problems.add(at, "a question can have only one image")
 	case len(q.Options) > 0:
-		p.problems.add(at, "the image must come before the options")
+		p.problems.add(at, `the image must come before the options, or after ">" in the explanation`)
 	default:
-		q.Image = &Image{
-			// Links are relative to the Markdown file, as on GitHub.
-			Path: path.Join(path.Dir(p.file), string(img.Destination)),
-			Alt:  plainText(img, p.body),
-		}
+		q.Image = p.newImage(img)
 	}
+}
+
+func (p *parser) newImage(img *ast.Image) *Image {
+	return &Image{
+		// Links are relative to the Markdown file, as on GitHub.
+		Path: path.Join(path.Dir(p.file), string(img.Destination)),
+		Alt:  plainText(img, p.body),
+	}
+}
+
+// addExplanation stores the text and the image of a block quote.
+func (p *parser) addExplanation(q *Question, quote ast.Node) {
+	if len(q.Options) == 0 {
+		p.problems.add(p.locate(quote), "the explanation must come after the options")
+		return
+	}
+	var html strings.Builder
+	for block := range children(quote) {
+		img := standaloneImage(block)
+		if img == nil {
+			p.rejectUnsupported(block)
+			html.WriteString(p.render(block))
+			continue
+		}
+		if q.ExplanationImage != nil {
+			p.problems.add(p.locate(block), "an explanation can have only one image")
+			continue
+		}
+		q.ExplanationImage = p.newImage(img)
+	}
+	q.ExplanationHTML += strings.TrimSpace(html.String())
 }
 
 func (p *parser) parseOptions(list ast.Node) []Option {
@@ -205,7 +231,7 @@ func (p *parser) rejectUnsupported(block ast.Node) {
 	for n := range descendants(block) {
 		switch n.Kind() {
 		case ast.KindImage:
-			p.problems.add(p.locate(block), "an image must be alone in its own paragraph, before the options")
+			p.problems.add(p.locate(block), "an image must be alone in its own paragraph")
 		case ast.KindHTMLBlock, ast.KindRawHTML:
 			p.problems.add(p.locate(block), "HTML is not supported, use Markdown")
 		}

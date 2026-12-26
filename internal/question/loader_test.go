@@ -82,6 +82,11 @@ func TestLoadProblems(t *testing.T) {
 			file:  "a.md", want: "4: image: ",
 		},
 		{
+			name:  "missing image in the explanation",
+			files: fstest.MapFS{"a.md": textFile(frontMatterBlock + "## met-001\n\nUno?\n\n- [x] Sì\n- [ ] No\n\n> ![x](images/x.png)\n")},
+			file:  "a.md", want: "4: image: ",
+		},
+		{
 			name:  "image outside the content folder",
 			files: fstest.MapFS{"a.md": questionFile("met-001", "Uno?\n\n![x](../../secret.png)")},
 			file:  "a.md", want: "4: image: ",

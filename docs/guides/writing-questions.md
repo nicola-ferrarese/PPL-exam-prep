@@ -36,17 +36,22 @@ Text of the question, with **formatting** if needed.
 - [ ] Wrong answer
 
 > Explanation of the correct answer.
+>
+> ![Description of the drawing](images/drawing.png)
 ```
 
 | Part | Rules |
 |---|---|
 | `subject` | A `slug` from `subjects.yaml` |
 | `## met-001` | Permanent, unique ID: lowercase letters, digits, hyphens |
-| Image | Optional, at most one, alone in its paragraph. The path is relative to the file. PNG, JPEG, WebP or GIF |
+| Images | Optional, at most one before the options and one in the explanation, each alone in its paragraph. The path is relative to the file. PNG, JPEG, WebP or GIF |
 | Options | 2 to 6, exactly one marked `[x]` |
 | Explanation | Optional, after the options |
 
 HTML is not supported.
+
+The image of an explanation is shown below its text, wherever you put it. To update an image,
+replace the file; that needs no import.
 
 **Never change or reuse an ID.** Statistics are attached to it. You can freely
 edit a question's text or move it to another file.

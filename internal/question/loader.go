@@ -81,8 +81,11 @@ func checkBank(content fs.FS, subjects []Subject, questions []locatedQuestion) P
 		if !hasSubject(subjects, q.SubjectSlug) {
 			problems.add(q.Location, "subject %q is not listed in %s", q.SubjectSlug, subjectsFile)
 		}
-		if q.Image != nil {
-			if err := checkImage(content, q.Image.Path); err != nil {
+		for _, img := range []*Image{q.Image, q.ExplanationImage} {
+			if img == nil {
+				continue
+			}
+			if err := checkImage(content, img.Path); err != nil {
 				problems.add(q.Location, "image: %v", err)
 			}
 		}

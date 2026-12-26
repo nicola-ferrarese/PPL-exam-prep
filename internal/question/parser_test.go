@@ -24,6 +24,8 @@ Quale nube è **associata** ai temporali?
 - [ ] Strato
 
 > È la nube dei temporali.
+>
+> ![Un disegno](images/disegno.png)
 
 ## met-002
 
@@ -43,7 +45,8 @@ Con QNH < 1013?
 				{HTML: "Cumulo<em>nembo</em>", Correct: true},
 				{HTML: "Strato"},
 			},
-			ExplanationHTML: "<p>È la nube dei temporali.</p>",
+			ExplanationHTML:  "<p>È la nube dei temporali.</p>",
+			ExplanationImage: &Image{Path: "meteorologia/images/disegno.png", Alt: "Un disegno"},
 		},
 		{
 			ID:          "met-002",
@@ -99,6 +102,8 @@ func TestParseFileProblems(t *testing.T) {
 		{"early explanation", frontMatterBlock + heading + prompt + "> Perché\n\n" + options, "7: explanation must come after"},
 		{"two images", frontMatterBlock + heading + prompt + "![a](a.png)\n\n![b](b.png)\n\n" + options, "9: only one image"},
 		{"image after options", frontMatterBlock + heading + prompt + options + "\n![a](a.png)\n", "10: image must come before"},
+		{"two images in the explanation", frontMatterBlock + heading + prompt + options + "\n> ![a](a.png)\n>\n> ![b](b.png)\n", "12: explanation can have only one image"},
+		{"image inside the explanation text", frontMatterBlock + heading + prompt + options + "\n> Vedi ![a](a.png)\n", "10: image must be alone"},
 		{"image inside text", frontMatterBlock + heading + "Vedi ![a](a.png)\n\n" + options, "5: image must be alone"},
 		{"inline HTML", frontMatterBlock + heading + "Una <b>domanda</b>\n\n" + options, "5: HTML is not supported"},
 		{"HTML block", frontMatterBlock + heading + prompt + "<div>ciao</div>\n\n" + options, "7: HTML is not supported"},

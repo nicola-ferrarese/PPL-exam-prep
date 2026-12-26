@@ -52,10 +52,13 @@
   </section>
 
   {{with .Data.Result}}
-  {{with .Explanation}}
+  {{if or .Explanation .ExplanationImage}}
   <section class="card">
     <h2>{{$.T "practice.explanation"}}</h2>
-    <div class="prose" lang="it">{{.}}</div>
+    <div class="prose" lang="it">
+      {{.Explanation}}
+      {{with .ExplanationImage}}{{template "figure" .}}{{end}}
+    </div>
   </section>
   {{end}}
   {{end}}

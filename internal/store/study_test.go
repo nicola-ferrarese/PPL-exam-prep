@@ -170,6 +170,7 @@ func TestStudyQuestion(t *testing.T) {
 	s := openTestStore(t)
 	q := testQuestion("met-001", "Uno?")
 	q.Image = &question.Image{Path: "x.png", Alt: "Una nube"}
+	q.ExplanationImage = &question.Image{Path: "y.png", Alt: "Un disegno"}
 	q.ExplanationHTML = "Perché sì"
 	replaceBank(t, s, testBank(q))
 	id := queryValue[int64](t, s, `SELECT id FROM questions`)
@@ -185,7 +186,7 @@ func TestStudyQuestion(t *testing.T) {
 		got.Options[i].ID = 0
 	}
 	want := study.Question{
-		PromptHTML: "Uno?", Image: q.Image, ExplanationHTML: "Perché sì",
+		PromptHTML: "Uno?", Image: q.Image, ExplanationHTML: "Perché sì", ExplanationImage: q.ExplanationImage,
 		Options: []study.Option{{HTML: "Sì", Correct: true}, {HTML: "No"}},
 	}
 	if !reflect.DeepEqual(got, want) {

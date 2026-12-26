@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 )
 
@@ -282,16 +281,21 @@ func (s *Store) FinishSession(ctx context.Context, sessionID int64, at time.Time
 
 // Question implements study.Repository.
 func (s *Store) Question(ctx context.Context, questionID int64) (study.Question, error) {
-	const query = `SELECT prompt_html, image_path, image_alt, explanation_html FROM questions WHERE id = ?`
+	const query = `
+		SELECT prompt_html, image_path, image_alt,
+		       explanation_html, explanation_image_path, explanation_image_alt
+		FROM questions
+		WHERE id = ?`
 	var q study.Question
-	var imagePath, imageAlt sql.NullString
-	err := s.db.QueryRowContext(ctx, query, questionID).Scan(&q.PromptHTML, &imagePath, &imageAlt, &q.ExplanationHTML)
+	var imagePath, imageAlt, explanationPath, explanationAlt sql.NullString
+	err := s.db.QueryRowContext(ctx, query, questionID).Scan(
+		&q.PromptHTML, &imagePath, &imageAlt,
+		&q.ExplanationHTML, &explanationPath, &explanationAlt)
 	if err != nil {
 		return study.Question{}, noRowsAs(study.ErrNotFound, err)
 	}
-	if imagePath.Valid {
-		q.Image = &question.Image{Path: imagePath.String, Alt: imageAlt.String}
-	}
+	q.Image = imageOrNil(imagePath, imageAlt)
+	q.ExplanationImage = imageOrNil(explanationPath, explanationAlt)
 
 	q.Options, err = s.questionOptions(ctx, questionID)
 	if err != nil {

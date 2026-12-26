@@ -17,7 +17,9 @@ func (a *app) showImage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Cache-Control", "private, max-age=3600")
+	// The browser asks each time whether the image is still the same, so a
+	// replaced file is visible at once.
+	w.Header().Set("Cache-Control", "private, no-cache")
 	http.ServeFileFS(w, r, a.Content, file)
 }
 

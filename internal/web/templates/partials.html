@@ -2,8 +2,10 @@
 
 {{define "prompt"}}
 <div class="prompt prose">{{.Prompt}}</div>
-{{with .Image}}<img class="figure" src="{{.URL}}" alt="{{.Alt}}">{{end}}
+{{with .Image}}{{template "figure" .}}{{end}}
 {{end}}
+
+{{define "figure"}}<img class="figure" src="{{.URL}}" alt="{{.Alt}}">{{end}}
 
 {{/* The top of every page of an open exam. */}}
 {{define "exam-status"}}

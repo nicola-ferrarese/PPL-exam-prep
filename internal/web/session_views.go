@@ -6,6 +6,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 )
 
@@ -110,6 +111,13 @@ type imageView struct {
 	Alt string
 }
 
+func newImageView(img *question.Image) *imageView {
+	if img == nil {
+		return nil
+	}
+	return &imageView{URL: imageURL(img.Path), Alt: img.Alt}
+}
+
 type optionView struct {
 	ID     int64
 	HTML   template.HTML
@@ -119,10 +127,11 @@ type optionView struct {
 
 // resultView is shown once the answer may be revealed.
 type resultView struct {
-	Answered     bool
-	Correct      bool
-	Explanation  template.HTML // empty when there is none
-	CorrectSoFar int
+	Answered         bool
+	Correct          bool
+	Explanation      template.HTML // empty when there is none
+	ExplanationImage *imageView    // nil when there is none
+	CorrectSoFar     int
 }
 
 // newQuestionView prepares a question for the template. The texts were
@@ -135,14 +144,12 @@ func newQuestionView(s study.Session, item study.Item, q study.Question, v visit
 		Number:      item.Number,
 		Total:       len(s.Items),
 		Prompt:      template.HTML(q.PromptHTML),
+		Image:       newImageView(q.Image),
 		AnswerURL:   questionURL(s.ID, item.Number),
 		Marked:      item.Marked,
 		MarkURL:     questionURL(s.ID, item.Number) + "/mark",
 		SessionURL:  sessionURL(s.ID),
 		Boxes:       newQuestionBoxes(s, item.Number),
-	}
-	if q.Image != nil {
-		view.Image = &imageView{URL: imageURL(q.Image.Path), Alt: q.Image.Alt}
 	}
 	for _, o := range q.Options {
 		view.Options = append(view.Options, optionView{
@@ -154,10 +161,11 @@ func newQuestionView(s study.Session, item study.Item, q study.Question, v visit
 	}
 	if reveal {
 		view.Result = &resultView{
-			Answered:     item.Answer != nil,
-			Correct:      item.Answer != nil && item.Answer.Correct,
-			Explanation:  template.HTML(q.ExplanationHTML),
-			CorrectSoFar: s.Score().Correct,
+			Answered:         item.Answer != nil,
+			Correct:          item.Answer != nil && item.Answer.Correct,
+			Explanation:      template.HTML(q.ExplanationHTML),
+			ExplanationImage: newImageView(q.ExplanationImage),
+			CorrectSoFar:     s.Score().Correct,
 		}
 	}
 	if next, ok := nextQuestion(s, item.Number); ok {

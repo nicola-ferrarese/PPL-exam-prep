@@ -58,7 +58,7 @@ classDiagram
     Bank "1" *-- "*" Question
     Subject *-- ExamRules
     Question --> Subject : SubjectSlug
-    Question *-- "0..1" Image
+    Question *-- "0..2" Image : of prompt and explanation
     Question *-- "2..6" Option
     Importer ..> Bank : loads
     Importer ..> ImportRun : records

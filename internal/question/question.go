@@ -39,9 +39,14 @@ type Question struct {
 	Image           *Image // nil when the question has no image
 	Options         []Option
 	ExplanationHTML string // empty when there is no explanation
+
+	// ExplanationImage is nil when the explanation has no image. It is omitted
+	// from the JSON then, so that content hashes from before it existed stay
+	// valid.
+	ExplanationImage *Image `json:",omitempty"`
 }
 
-// Image is a picture shown with a question.
+// Image is a picture shown with a question or its explanation.
 type Image struct {
 	Path string // relative to the content folder
 	Alt  string // description for people who cannot see the image

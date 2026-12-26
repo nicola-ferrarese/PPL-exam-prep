@@ -36,6 +36,8 @@ erDiagram
         text image_path
         text image_alt
         text explanation_html
+        text explanation_image_path
+        text explanation_image_alt
         text content_hash
         integer archived_at
     }
