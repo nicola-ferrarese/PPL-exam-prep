@@ -59,6 +59,8 @@ flowchart LR
 
 ## Documentation
 
+[Online Docs found here](ppl-exam-prep-docs.c152.duckdns.org)
+---
 `make docs` builds the documentation site and serves it on http://localhost:8090. You can also
 read the pages on GitHub:
 
