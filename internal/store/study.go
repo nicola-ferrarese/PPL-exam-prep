@@ -30,7 +30,49 @@ func (s *Store) PracticeQuestions(ctx context.Context, userID int64, subjectSlug
 		WHERE s.slug = ? AND q.archived_at IS NULL
 		ORDER BY a.last_time, random()
 		LIMIT ?`
-	rows, err := s.db.QueryContext(ctx, query, userID, subjectSlug, limit)
+	return s.queryIDs(ctx, query, userID, subjectSlug, limit)
+}
+
+// MistakeQuestions implements study.Repository.
+func (s *Store) MistakeQuestions(ctx context.Context, userID int64, subjectSlug string, limit int) ([]int64, error) {
+	// The window function numbers the answers to each question, newest first.
+	const query = `
+		WITH answers AS (
+			SELECT i.question_id, i.is_correct, i.answered_at,
+			       row_number() OVER (
+			           PARTITION BY i.question_id
+			           ORDER BY i.answered_at DESC, i.session_id DESC
+			       ) AS age
+			FROM study_items i
+			JOIN study_sessions s ON s.id = i.session_id
+			WHERE s.user_id = ? AND i.answered_at IS NOT NULL
+			  AND NOT (s.mode = 'exam' AND s.finished_at IS NULL)
+		)
+		SELECT q.id
+		FROM questions q
+		JOIN subjects s ON s.id = q.subject_id
+		JOIN answers a ON a.question_id = q.id
+		WHERE s.slug = ? AND q.archived_at IS NULL AND a.age = 1 AND a.is_correct = 0
+		ORDER BY a.answered_at, q.id
+		LIMIT ?`
+	return s.queryIDs(ctx, query, userID, subjectSlug, limit)
+}
+
+// ExamQuestions implements study.Repository.
+func (s *Store) ExamQuestions(ctx context.Context, subjectSlug string, limit int) ([]int64, error) {
+	const query = `
+		SELECT q.id
+		FROM questions q
+		JOIN subjects s ON s.id = q.subject_id
+		WHERE s.slug = ? AND q.archived_at IS NULL
+		ORDER BY random()
+		LIMIT ?`
+	return s.queryIDs(ctx, query, subjectSlug, limit)
+}
+
+// queryIDs runs a query that selects a single column of IDs.
+func (s *Store) queryIDs(ctx context.Context, query string, args ...any) ([]int64, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -56,12 +98,12 @@ func (s *Store) CreateSession(ctx context.Context, session study.Session) (int64
 	defer tx.Rollback()
 
 	const insertSession = `
-		INSERT INTO study_sessions (user_id, subject_id, mode, started_at)
-		SELECT ?, id, ?, ? FROM subjects WHERE slug = ?
+		INSERT INTO study_sessions (user_id, subject_id, mode, started_at, deadline_at)
+		SELECT ?, id, ?, ?, ? FROM subjects WHERE slug = ?
 		RETURNING id`
 	var id int64
 	err = tx.QueryRowContext(ctx, insertSession,
-		session.UserID, session.Mode, session.StartedAt.Unix(), session.Subject.Slug).Scan(&id)
+		session.UserID, session.Mode, session.StartedAt.Unix(), unixOrNull(session.Deadline), session.Subject.Slug).Scan(&id)
 	if err != nil {
 		return 0, noRowsAs(study.ErrNotFound, err)
 	}
@@ -78,31 +120,43 @@ func (s *Store) CreateSession(ctx context.Context, session study.Session) (int64
 // Session implements study.Repository.
 func (s *Store) Session(ctx context.Context, userID, sessionID int64) (study.Session, error) {
 	const query = `
-		SELECT ss.id, ss.user_id, ss.mode, ss.started_at, ss.finished_at,
+		SELECT ss.id, ss.user_id, ss.mode, ss.started_at, ss.deadline_at, ss.finished_at,
 		       s.slug, s.name_it, s.name_en, s.exam_questions, s.exam_minutes
 		FROM study_sessions ss
 		JOIN subjects s ON s.id = ss.subject_id
 		WHERE ss.id = ? AND ss.user_id = ?`
 	var session study.Session
 	var startedAt int64
-	var finishedAt sql.Null[int64]
+	var deadlineAt, finishedAt sql.Null[int64]
 	subject := &session.Subject
 	err := s.db.QueryRowContext(ctx, query, sessionID, userID).Scan(
-		&session.ID, &session.UserID, &session.Mode, &startedAt, &finishedAt,
+		&session.ID, &session.UserID, &session.Mode, &startedAt, &deadlineAt, &finishedAt,
 		&subject.Slug, &subject.NameIT, &subject.NameEN, &subject.Exam.Questions, &subject.Exam.Minutes)
 	if err != nil {
 		return study.Session{}, noRowsAs(study.ErrNotFound, err)
 	}
 	session.StartedAt = time.Unix(startedAt, 0)
-	if finishedAt.Valid {
-		session.FinishedAt = time.Unix(finishedAt.V, 0)
-	}
+	session.Deadline = timeOrZero(deadlineAt)
+	session.FinishedAt = timeOrZero(finishedAt)
 
 	session.Items, err = s.sessionItems(ctx, sessionID)
 	if err != nil {
 		return study.Session{}, fmt.Errorf("load items: %w", err)
 	}
 	return session, nil
+}
+
+// unixOrNull and timeOrZero convert between a time that may be zero and a
+// column that may be NULL.
+func unixOrNull(t time.Time) sql.Null[int64] {
+	return sql.Null[int64]{V: t.Unix(), Valid: !t.IsZero()}
+}
+
+func timeOrZero(seconds sql.Null[int64]) time.Time {
+	if !seconds.Valid {
+		return time.Time{}
+	}
+	return time.Unix(seconds.V, 0)
 }
 
 func (s *Store) sessionItems(ctx context.Context, sessionID int64) ([]study.Item, error) {
@@ -171,6 +225,44 @@ func (s *Store) SaveAnswer(ctx context.Context, sessionID int64, number int, ans
 		}
 	}
 	return tx.Commit()
+}
+
+// ChangeAnswer implements study.Repository.
+func (s *Store) ChangeAnswer(ctx context.Context, sessionID int64, number int, answer study.Answer) error {
+	// The last condition refuses answers that arrive while the exam is being
+	// handed in.
+	const update = `
+		UPDATE study_items
+		SET answered_at = ?, is_correct = ?, seconds_spent = ?, chosen_option_id = ?
+		WHERE session_id = ? AND number = ?
+		  AND EXISTS (SELECT 1 FROM study_sessions WHERE id = session_id AND finished_at IS NULL)`
+	result, err := s.db.ExecContext(ctx, update,
+		answer.At.Unix(), answer.Correct, int64(answer.Duration.Seconds()), answer.OptionID, sessionID, number)
+	if err != nil {
+		return err
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return study.ErrFinished
+	}
+	return nil
+}
+
+// OpenExam implements study.Repository.
+func (s *Store) OpenExam(ctx context.Context, userID int64, subjectSlug string) (int64, error) {
+	const query = `
+		SELECT ss.id
+		FROM study_sessions ss
+		JOIN subjects s ON s.id = ss.subject_id
+		WHERE ss.user_id = ? AND s.slug = ? AND ss.mode = 'exam' AND ss.finished_at IS NULL
+		ORDER BY ss.id DESC
+		LIMIT 1`
+	var id int64
+	err := s.db.QueryRowContext(ctx, query, userID, subjectSlug).Scan(&id)
+	return id, noRowsAs(study.ErrNotFound, err)
 }
 
 // FinishSession implements study.Repository.

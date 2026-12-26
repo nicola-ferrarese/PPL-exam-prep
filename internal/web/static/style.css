@@ -110,6 +110,7 @@ button, .button {
 .reading > .card { margin-bottom: 1rem; }
 .reading .card h2 { margin-bottom: .5rem; }
 .reading .card > :last-child, .prose > :last-child { margin-bottom: 0; }
+.reading .card > p:first-child { margin-top: 0; }
 
 .progress { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .progress p { margin: 0; }
@@ -153,3 +154,18 @@ button.option:hover { border-color: var(--accent); }
   font-weight: 600;
 }
 .reading > .button + .hint { margin-top: 1.25rem; }
+
+/* Exam */
+.timer { text-align: right; }
+.timer .hint { display: block; }
+exam-timer { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+exam-timer.urgent { color: var(--error); }
+.option[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 600; }
+.option[aria-pressed="true"]::after { content: "●"; margin-left: auto; color: var(--accent); }
+.answers a:not(.correct, .wrong) { border: 1px solid var(--line); background: var(--surface); color: inherit; }
+.answers a.answered:not(.correct, .wrong) { background: var(--accent); color: var(--on-accent); }
+.pager { display: flex; gap: .75rem; margin-bottom: 1.25rem; }
+.pager .button { flex: 1; }
+.pager .primary { margin-top: 0; }
+.wide { width: 100%; }
+nav + .hint { margin-top: 1rem; }

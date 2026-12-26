@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -374,7 +375,7 @@ func TestTemplatesUseKnownMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	usage := regexp.MustCompile(`\.T "([^"]+)"`)
-	for _, file := range append([]string{"layout.html"}, pageFiles...) {
+	for _, file := range slices.Concat(sharedFiles, pageFiles) {
 		source, err := templateFiles.ReadFile("templates/" + file)
 		if err != nil {
 			t.Fatal(err)

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
 )
 
 const (
@@ -16,9 +18,10 @@ const (
 	startCount = 3
 )
 
-// memoryRepository holds one session. Every question has the same options.
+// memoryRepository holds the latest session. Every question has the same options.
 type memoryRepository struct {
 	questionIDs []int64
+	mistakeIDs  []int64
 	session     Session
 }
 
@@ -26,8 +29,34 @@ func (r *memoryRepository) PracticeQuestions(_ context.Context, _ int64, _ strin
 	return r.questionIDs[:min(limit, len(r.questionIDs))], nil
 }
 
+func (r *memoryRepository) MistakeQuestions(context.Context, int64, string, int) ([]int64, error) {
+	return r.mistakeIDs, nil
+}
+
+func (r *memoryRepository) ExamQuestions(_ context.Context, _ string, limit int) ([]int64, error) {
+	return r.questionIDs[:min(limit, len(r.questionIDs))], nil
+}
+
+func (r *memoryRepository) Subject(_ context.Context, slug string) (question.Subject, error) {
+	if slug != testSlug {
+		return question.Subject{}, ErrNotFound
+	}
+	return question.Subject{Slug: slug, Exam: question.ExamRules{Questions: 2, Minutes: 20}}, nil
+}
+
+func (r *memoryRepository) OpenExam(context.Context, int64, string) (int64, error) {
+	if r.session.Mode != ModeExam || r.session.Finished() {
+		return 0, ErrNotFound
+	}
+	return r.session.ID, nil
+}
+
+func (r *memoryRepository) ChangeAnswer(ctx context.Context, sessionID int64, number int, a Answer) error {
+	return r.SaveAnswer(ctx, sessionID, number, a, false)
+}
+
 func (r *memoryRepository) CreateSession(_ context.Context, s Session) (int64, error) {
-	s.ID = 1
+	s.ID = r.session.ID + 1
 	r.session = s
 	return s.ID, nil
 }
@@ -60,12 +89,16 @@ func (r *memoryRepository) Question(context.Context, int64) (Question, error) {
 
 type fixture struct {
 	*Service
-	now time.Time
+	repo *memoryRepository
+	now  time.Time
 }
 
 func newFixture() *fixture {
-	f := &fixture{now: time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)}
-	f.Service = NewService(&memoryRepository{questionIDs: []int64{101, 102, 103}})
+	f := &fixture{
+		repo: &memoryRepository{questionIDs: []int64{101, 102, 103}},
+		now:  time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC),
+	}
+	f.Service = NewService(f.repo)
 	f.Service.now = func() time.Time { return f.now }
 	return f
 }

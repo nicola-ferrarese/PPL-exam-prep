@@ -5,27 +5,34 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"net/http"
 
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/i18n"
 )
 
-//go:embed templates/*.html
+//go:embed templates
 var templateFiles embed.FS
 
-const layoutFile = "templates/layout.html"
+// sharedFiles are available to every page.
+var sharedFiles = []string{"layout.html", "partials.html"}
 
 // Pages. Each one fills in the blocks of layout.html.
 const (
-	homePage     = "home.html"
-	loginPage    = "login.html"
-	questionPage = "question.html"
-	signupPage   = "signup.html"
-	subjectPage  = "subject.html"
-	summaryPage  = "summary.html"
+	examPage         = "exam.html"
+	examQuestionPage = "exam_question.html"
+	homePage         = "home.html"
+	loginPage        = "login.html"
+	questionPage     = "question.html"
+	signupPage       = "signup.html"
+	subjectPage      = "subject.html"
+	summaryPage      = "summary.html"
 )
 
-var pageFiles = []string{homePage, loginPage, questionPage, signupPage, subjectPage, summaryPage}
+var pageFiles = []string{
+	examPage, examQuestionPage, homePage, loginPage,
+	questionPage, signupPage, subjectPage, summaryPage,
+}
 
 // templateSet maps a page file to its parsed template.
 type templateSet map[string]*template.Template
@@ -33,13 +40,25 @@ type templateSet map[string]*template.Template
 // parseTemplates parses every page at startup, so a broken template stops the
 // program at once and not when somebody opens the page.
 func parseTemplates() (templateSet, error) {
+	files, err := fs.Sub(templateFiles, "templates")
+	if err != nil {
+		return nil, err
+	}
+	shared, err := template.ParseFS(files, sharedFiles...)
+	if err != nil {
+		return nil, err
+	}
+
 	set := make(templateSet)
 	for _, page := range pageFiles {
-		t, err := template.ParseFS(templateFiles, layoutFile, "templates/"+page)
+		// Every page needs its own copy, as they all define "content".
+		t, err := shared.Clone()
 		if err != nil {
 			return nil, err
 		}
-		set[page] = t
+		if set[page], err = t.ParseFS(files, page); err != nil {
+			return nil, err
+		}
 	}
 	return set, nil
 }

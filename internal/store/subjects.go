@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 )
 
 // SubjectSummaries lists the subjects in use, in display order, with their
@@ -32,4 +33,16 @@ func (s *Store) SubjectSummaries(ctx context.Context) ([]question.SubjectSummary
 		summaries = append(summaries, sum)
 	}
 	return summaries, rows.Err()
+}
+
+// Subject implements study.Repository.
+func (s *Store) Subject(ctx context.Context, slug string) (question.Subject, error) {
+	const query = `
+		SELECT slug, name_it, name_en, exam_questions, exam_minutes
+		FROM subjects
+		WHERE slug = ? AND archived_at IS NULL`
+	var subject question.Subject
+	err := s.db.QueryRowContext(ctx, query, slug).
+		Scan(&subject.Slug, &subject.NameIT, &subject.NameEN, &subject.Exam.Questions, &subject.Exam.Minutes)
+	return subject, noRowsAs(study.ErrNotFound, err)
 }

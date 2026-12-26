@@ -1,4 +1,4 @@
-{{define "title"}}{{.T "practice.progress" .Data.Number .Data.Score.Total}}{{end}}
+{{define "title"}}{{.T "practice.progress" .Data.Number .Data.Total}}{{end}}
 
 {{/* hx-boost turns the links and forms inside into HTMX requests that replace
      the content of <main>. */}}
@@ -7,9 +7,11 @@
   <header class="progress">
     <div>
       <p class="hint">{{.Data.SubjectName}}</p>
-      <p><strong>{{.T "practice.progress" .Data.Number .Data.Score.Total}}</strong></p>
+      <p><strong>{{template "title" .}}</strong></p>
     </div>
-    <p class="hint">{{.T "practice.score" .Data.Score.Correct}}</p>
+    {{- with .Data.Result}}
+    <p class="hint">{{$.T "practice.score" .CorrectSoFar}}</p>
+    {{- end}}
     {{- with .Data.FinishURL}}
     <form method="post" action="{{.}}"><button class="quiet">{{$.T "practice.finish"}}</button></form>
     {{- end}}
@@ -17,13 +19,14 @@
 
   {{with .Data.Result}}
   <p class="verdict {{if .Correct}}correct{{else}}wrong{{end}}" role="status" tabindex="-1" autofocus>
-    {{- if .Correct}}✓ {{$.T "practice.correct"}}{{else}}✗ {{$.T "practice.wrong"}}{{end -}}
+    {{- if .Correct}}✓ {{$.T "practice.correct"}}
+    {{- else if .Answered}}✗ {{$.T "practice.wrong"}}
+    {{- else}}✗ {{$.T "exam.not_answered"}}{{end -}}
   </p>
   {{end}}
 
   <section class="card" lang="it">
-    <div class="prompt prose">{{.Data.Prompt}}</div>
-    {{with .Data.Image}}<img class="figure" src="{{.URL}}" alt="{{.Alt}}">{{end}}
+    {{template "prompt" .Data}}
     {{if .Data.Result}}
     <ul class="options">
       {{- range .Data.Options}}
@@ -53,8 +56,8 @@
     <div class="prose" lang="it">{{.}}</div>
   </section>
   {{end}}
-  <a class="button primary" href="{{.NextURL}}">
-    {{- if .IsLast}}{{$.T "practice.show_summary"}}{{else}}{{$.T "practice.next"}}{{end -}}
+  <a class="button primary" href="{{$.Data.NextURL}}">
+    {{- if eq $.Data.Number $.Data.Total}}{{$.T "practice.show_summary"}}{{else}}{{$.T "practice.next"}}{{end -}}
   </a>
   {{end}}
 </article>

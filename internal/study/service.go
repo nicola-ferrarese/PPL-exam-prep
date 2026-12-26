@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"time"
+
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
 )
 
 const (
@@ -25,7 +27,7 @@ var (
 	ErrNoQuestions   = errors.New("the subject has no questions")
 	ErrInvalidCount  = fmt.Errorf("the number of questions must be between 1 and %d", MaxPracticeQuestions)
 	ErrFinished      = errors.New("the session is finished")
-	ErrNotCurrent    = errors.New("this is not the current question")
+	ErrNotCurrent    = errors.New("this question cannot be answered now")
 	ErrUnknownOption = errors.New("the question has no such option")
 )
 
@@ -34,6 +36,16 @@ type Repository interface {
 	// PracticeQuestions picks up to limit question IDs of a subject: first
 	// those the user never answered, then those answered longest ago.
 	PracticeQuestions(ctx context.Context, userID int64, subjectSlug string, limit int) ([]int64, error)
+
+	// MistakeQuestions picks up to limit question IDs of a subject whose
+	// latest answer by the user was wrong. Open exams do not count, as this
+	// would reveal their results.
+	MistakeQuestions(ctx context.Context, userID int64, subjectSlug string, limit int) ([]int64, error)
+
+	// ExamQuestions picks up to limit random question IDs of a subject.
+	ExamQuestions(ctx context.Context, subjectSlug string, limit int) ([]int64, error)
+
+	Subject(ctx context.Context, slug string) (question.Subject, error)
 
 	// CreateSession stores a new session for the subject with the given slug.
 	// It ignores the session's ID and returns the new one.
@@ -46,6 +58,13 @@ type Repository interface {
 	// when finished is true. It returns ErrNotCurrent if the item already has
 	// an answer.
 	SaveAnswer(ctx context.Context, sessionID int64, number int, answer Answer, finished bool) error
+
+	// ChangeAnswer stores the answer to an item, replacing an earlier one. It
+	// returns ErrFinished if the session has ended.
+	ChangeAnswer(ctx context.Context, sessionID int64, number int, answer Answer) error
+
+	// OpenExam returns the ID of the user's unfinished exam in a subject.
+	OpenExam(ctx context.Context, userID int64, subjectSlug string) (int64, error)
 
 	FinishSession(ctx context.Context, sessionID int64, at time.Time) error
 
@@ -74,12 +93,73 @@ func (s *Service) StartPractice(ctx context.Context, userID int64, subjectSlug s
 	if err != nil {
 		return 0, fmt.Errorf("pick questions: %w", err)
 	}
+	return s.start(ctx, Session{UserID: userID, Mode: ModePractice, Subject: question.Subject{Slug: subjectSlug}}, questionIDs)
+}
+
+// Mistakes returns the questions of a subject the user should review, up to
+// the maximum length of a session.
+func (s *Service) Mistakes(ctx context.Context, userID int64, subjectSlug string) ([]int64, error) {
+	questionIDs, err := s.repo.MistakeQuestions(ctx, userID, subjectSlug, MaxPracticeQuestions)
+	if err != nil {
+		return nil, fmt.Errorf("find mistakes: %w", err)
+	}
+	return questionIDs, nil
+}
+
+// StartMistakes begins a session with the user's mistakes and returns its ID.
+func (s *Service) StartMistakes(ctx context.Context, userID int64, subjectSlug string) (int64, error) {
+	questionIDs, err := s.Mistakes(ctx, userID, subjectSlug)
+	if err != nil {
+		return 0, err
+	}
+	return s.start(ctx, Session{UserID: userID, Mode: ModeMistakes, Subject: question.Subject{Slug: subjectSlug}}, questionIDs)
+}
+
+// StartExam begins an exam and returns its ID. An exam that is still open is
+// continued, so leaving and starting again gives no extra time.
+func (s *Service) StartExam(ctx context.Context, userID int64, subjectSlug string) (int64, error) {
+	openID, isOpen, err := s.OpenExam(ctx, userID, subjectSlug)
+	if err != nil || isOpen {
+		return openID, err
+	}
+	subject, err := s.repo.Subject(ctx, subjectSlug)
+	if err != nil {
+		return 0, fmt.Errorf("load subject: %w", err)
+	}
+	questionIDs, err := s.repo.ExamQuestions(ctx, subjectSlug, subject.Exam.Questions)
+	if err != nil {
+		return 0, fmt.Errorf("pick questions: %w", err)
+	}
+	return s.start(ctx, Session{
+		UserID:   userID,
+		Mode:     ModeExam,
+		Subject:  subject,
+		Deadline: s.now().Add(time.Duration(subject.Exam.Minutes) * time.Minute),
+	}, questionIDs)
+}
+
+// OpenExam returns the ID of the exam the user can still continue, if any.
+func (s *Service) OpenExam(ctx context.Context, userID int64, subjectSlug string) (sessionID int64, isOpen bool, err error) {
+	sessionID, err = s.repo.OpenExam(ctx, userID, subjectSlug)
+	if errors.Is(err, ErrNotFound) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("find open exam: %w", err)
+	}
+	session, err := s.Session(ctx, userID, sessionID) // closes it if time is up
+	if err != nil {
+		return 0, false, err
+	}
+	return sessionID, !session.Finished(), nil
+}
+
+// start completes a new session with its questions and stores it.
+func (s *Service) start(ctx context.Context, session Session, questionIDs []int64) (int64, error) {
 	if len(questionIDs) == 0 {
 		return 0, ErrNoQuestions
 	}
-
-	session := Session{UserID: userID, Mode: ModePractice, StartedAt: s.now()}
-	session.Subject.Slug = subjectSlug
+	session.StartedAt = s.now()
 	for i, id := range questionIDs {
 		session.Items = append(session.Items, Item{Number: i + 1, QuestionID: id, ShuffleSeed: rand.Int64()})
 	}
@@ -90,22 +170,27 @@ func (s *Service) StartPractice(ctx context.Context, userID int64, subjectSlug s
 	return sessionID, nil
 }
 
-// Session returns a session of the user. A session left alone for too long is
-// closed first, as if the user had finished after the last answer.
+// Session returns a session of the user. If it should have ended by now, it is
+// closed first.
 func (s *Service) Session(ctx context.Context, userID, sessionID int64) (Session, error) {
 	session, err := s.repo.Session(ctx, userID, sessionID)
 	if err != nil {
 		return Session{}, fmt.Errorf("load session: %w", err)
 	}
-	lastActivity := session.lastActivity()
-	if session.Finished() || s.now().Sub(lastActivity) <= idleLimit {
+	end, ended := session.automaticEnd(s.now())
+	if session.Finished() || !ended {
 		return session, nil
 	}
-	if err := s.repo.FinishSession(ctx, session.ID, lastActivity); err != nil {
-		return Session{}, fmt.Errorf("close idle session: %w", err)
+	if err := s.repo.FinishSession(ctx, session.ID, end); err != nil {
+		return Session{}, fmt.Errorf("close session: %w", err)
 	}
-	session.FinishedAt = lastActivity
+	session.FinishedAt = end
 	return session, nil
+}
+
+// TimeLeft returns how long the user can still work on an exam.
+func (s *Service) TimeLeft(session Session) time.Duration {
+	return max(0, session.Deadline.Sub(s.now()))
 }
 
 // Question returns the question of an item, with its options in the order the
@@ -118,8 +203,8 @@ func (s *Service) Question(ctx context.Context, item Item) (Question, error) {
 	return q.shuffled(item.ShuffleSeed), nil
 }
 
-// Answer records the user's choice for the current question. The session ends
-// with the last answer.
+// Answer records the user's choice for a question. Practice ends with the last
+// answer; an exam stays open, so that answers can still be changed.
 func (s *Service) Answer(ctx context.Context, userID, sessionID int64, number int, optionID int64) error {
 	session, err := s.Session(ctx, userID, sessionID)
 	if err != nil {
@@ -128,33 +213,45 @@ func (s *Service) Answer(ctx context.Context, userID, sessionID int64, number in
 	if session.Finished() {
 		return ErrFinished
 	}
-	item, ok := session.Current()
-	if !ok || item.Number != number {
+	if !session.CanAnswer(number) {
 		return ErrNotCurrent
 	}
-	q, err := s.repo.Question(ctx, item.QuestionID)
+	item, _ := session.Item(number) // CanAnswer made sure that it exists
+	answer, err := s.evaluate(ctx, session, item, optionID)
 	if err != nil {
-		return fmt.Errorf("load question: %w", err)
-	}
-	option, ok := q.option(optionID)
-	if !ok {
-		return ErrUnknownOption // the question was edited in the meantime
+		return err
 	}
 
-	now := s.now()
-	answer := Answer{
-		OptionID: option.ID,
-		Correct:  option.Correct,
-		At:       now,
-		// This includes reading the previous explanation, which is study
-		// time as well.
-		Duration: min(now.Sub(session.lastActivity()), maxAnswerDuration),
+	if session.Mode == ModeExam {
+		err = s.repo.ChangeAnswer(ctx, session.ID, number, answer)
+	} else {
+		isLast := number == len(session.Items)
+		err = s.repo.SaveAnswer(ctx, session.ID, number, answer, isLast)
 	}
-	isLast := number == len(session.Items)
-	if err := s.repo.SaveAnswer(ctx, session.ID, number, answer, isLast); err != nil {
+	if err != nil {
 		return fmt.Errorf("save answer: %w", err)
 	}
 	return nil
+}
+
+// evaluate turns the chosen option into an answer with its result.
+func (s *Service) evaluate(ctx context.Context, session Session, item Item, optionID int64) (Answer, error) {
+	q, err := s.repo.Question(ctx, item.QuestionID)
+	if err != nil {
+		return Answer{}, fmt.Errorf("load question: %w", err)
+	}
+	option, ok := q.option(optionID)
+	if !ok {
+		return Answer{}, ErrUnknownOption // the question was edited in the meantime
+	}
+
+	now := s.now()
+	// This includes reading the previous explanation, which is study time too.
+	duration := min(now.Sub(session.lastActivity()), maxAnswerDuration)
+	if item.Answer != nil {
+		duration += item.Answer.Duration // the time before changing the answer
+	}
+	return Answer{OptionID: option.ID, Correct: option.Correct, At: now, Duration: duration}, nil
 }
 
 // Finish ends a session early. Finishing twice is not an error.

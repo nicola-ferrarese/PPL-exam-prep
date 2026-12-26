@@ -3,8 +3,13 @@
 A web app to study for the PPL theory exam, written in Go. Questions are written
 in Markdown and stored in SQLite. The interface is in Italian and English.
 
-Work in progress: you can practise by subject. Exam simulation, reviewing
-mistakes and statistics come next.
+Study modes:
+
+- **Practice** by subject, with the result and explanation after each question.
+- **Exam simulation** with a time limit, and results only at the end.
+- **Review** of the questions you got wrong.
+
+Work in progress: statistics and an admin page come next.
 
 ## Run it with Docker
 

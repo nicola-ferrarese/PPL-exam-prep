@@ -12,8 +12,20 @@ import (
 // Mode is a way of studying.
 type Mode string
 
-// ModePractice shows the correct answer right after each question.
-const ModePractice Mode = "practice"
+const (
+	// ModePractice shows the correct answer right after each question.
+	ModePractice Mode = "practice"
+
+	// ModeMistakes is practice with questions the user got wrong before.
+	ModeMistakes Mode = "mistakes"
+
+	// ModeExam has a time limit, lets the user move between questions and
+	// change answers, and shows no result before the end.
+	ModeExam Mode = "exam"
+)
+
+// examPassPercent is the share of correct answers needed to pass.
+const examPassPercent = 75
 
 // Session is a series of questions that one user works through.
 type Session struct {
@@ -22,6 +34,7 @@ type Session struct {
 	Mode       Mode
 	Subject    question.Subject
 	StartedAt  time.Time
+	Deadline   time.Time // zero when there is no time limit
 	FinishedAt time.Time // zero while the session is open
 	Items      []Item
 }
@@ -52,6 +65,32 @@ func (s Session) Item(number int) (Item, bool) {
 		return Item{}, false
 	}
 	return s.Items[number-1], true
+}
+
+// CanAnswer reports whether the user may answer a question now. An exam allows
+// any question at any time; the other modes go through them in order.
+func (s Session) CanAnswer(number int) bool {
+	if _, exists := s.Item(number); !exists || s.Finished() {
+		return false
+	}
+	if s.Mode == ModeExam {
+		return true
+	}
+	current, ok := s.Current()
+	return ok && current.Number == number
+}
+
+// Reveals reports whether the user may see the correct answer to a question.
+// Everything that shows results must ask this first.
+func (s Session) Reveals(number int) bool {
+	item, exists := s.Item(number)
+	if !exists {
+		return false
+	}
+	if s.Mode == ModeExam {
+		return s.Finished()
+	}
+	return item.Answer != nil
 }
 
 // Current returns the first question without an answer. There is none once
@@ -91,6 +130,16 @@ func (s Session) lastActivity() time.Time {
 	return last
 }
 
+// automaticEnd returns when the session ended without the user's doing: at the
+// deadline of an exam, or with the last activity of an abandoned practice.
+func (s Session) automaticEnd(now time.Time) (end time.Time, ended bool) {
+	if s.Mode == ModeExam {
+		return s.Deadline, !now.Before(s.Deadline)
+	}
+	last := s.lastActivity()
+	return last, now.Sub(last) > idleLimit
+}
+
 // Score is the result of a session.
 type Score struct {
 	Correct  int
@@ -104,4 +153,18 @@ func (s Score) Percent() int {
 		return 0
 	}
 	return 100 * s.Correct / s.Answered
+}
+
+// ExamPercent is the share of correct answers among all questions. In an exam,
+// a question without an answer is a wrong one.
+func (s Score) ExamPercent() int {
+	if s.Total == 0 {
+		return 0
+	}
+	return 100 * s.Correct / s.Total
+}
+
+// PassesExam reports whether the score is enough to pass.
+func (s Score) PassesExam() bool {
+	return s.ExamPercent() >= examPassPercent
 }

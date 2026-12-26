@@ -107,10 +107,12 @@ func (a *app) routes() http.Handler {
 	private("GET "+imagePrefix+"{path...}", a.showImage)
 	private("GET /subjects/{slug}", a.showSubject)
 	private("POST /practice", a.startPractice)
-	private("GET /practice/{id}", a.showPractice)
-	private("POST /practice/{id}/finish", a.finishPractice)
-	private("GET /practice/{id}/questions/{number}", a.showQuestion)
-	private("POST /practice/{id}/questions/{number}", a.answerQuestion)
+	private("POST /mistakes", a.startMistakes)
+	private("POST /exams", a.startExam)
+	private("GET /sessions/{id}", a.showSession)
+	private("POST /sessions/{id}/finish", a.finishSession)
+	private("GET /sessions/{id}/questions/{number}", a.showQuestion)
+	private("POST /sessions/{id}/questions/{number}", a.answerQuestion)
 
 	return mux
 }

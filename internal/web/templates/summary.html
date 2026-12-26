@@ -2,12 +2,17 @@
 
 {{define "content"}}
 <div class="reading">
-  <p class="hint">{{.Data.SubjectName}}</p>
+  <p class="hint">{{if .Data.IsExam}}{{.T "exam.title"}} · {{end}}{{.Data.SubjectName}}</p>
   <h1>{{.T "summary.title"}}</h1>
+  {{if .Data.IsExam}}
+  <p class="verdict {{if .Data.Passed}}correct{{else}}wrong{{end}}" role="status">
+    {{- if .Data.Passed}}✓ {{.T "exam.passed"}}{{else}}✗ {{.T "exam.failed"}}{{end -}}
+  </p>
+  {{end}}
   <section class="card">
     {{if .Data.Answers}}
-    <p class="score">{{.Data.Score.Percent}}%</p>
-    <p class="hint">{{.T "summary.score" .Data.Score.Correct .Data.Score.Answered}}</p>
+    <p class="score">{{.Data.Percent}}%</p>
+    <p class="hint">{{.T "summary.score" .Data.Correct .Data.OutOf}}</p>
     <h2>{{.T "summary.review"}}</h2>
     <ol class="answers">
       {{- range .Data.Answers}}
@@ -23,7 +28,7 @@
     <p>{{.T "summary.none"}}</p>
     {{end}}
   </section>
-  <a class="button primary" href="{{.Data.SubjectURL}}">{{.T "summary.again"}}</a>
+  <a class="button primary" href="{{.Data.SubjectURL}}">{{.T "summary.back"}}</a>
   <p class="hint"><a href="/">← {{.T "nav.back"}}</a></p>
 </div>
 {{end}}

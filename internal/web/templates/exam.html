@@ -1,0 +1,17 @@
+{{define "title"}}{{.T "exam.overview"}}{{end}}
+
+{{define "content"}}
+<article class="reading" hx-boost="true" hx-target="#main">
+  <header class="progress">{{template "exam-status" .}}</header>
+  <section class="card">
+    <h2>{{.T "exam.answered_count" .Data.Exam.Answered .Data.Exam.Total}}</h2>
+    {{template "exam-questions" .}}
+  </section>
+  <section class="card">
+    <p>{{.T "exam.hand_in_hint"}}</p>
+    <form method="post" action="{{.Data.Exam.FinishURL}}">
+      <button class="primary wide">{{.T "exam.hand_in"}}</button>
+    </form>
+  </section>
+</article>
+{{end}}

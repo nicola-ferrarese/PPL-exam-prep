@@ -10,7 +10,7 @@ import (
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/auth"
 )
 
-var optionButton = regexp.MustCompile(`name="option" value="(\d+)">(\w+)<`)
+var optionButton = regexp.MustCompile(`name="option" value="(\d+)"[^>]*>(\w+)<`)
 
 // optionValue returns the form value of the option with the given text.
 func (p page) optionValue(t *testing.T, text string) string {
@@ -29,7 +29,7 @@ func (b *browser) startPractice() string {
 	b.t.Helper()
 	b.login()
 	p := b.post("/practice", url.Values{"subject": {"meteorologia"}, "count": {"10"}})
-	if p.status != http.StatusSeeOther || !strings.HasPrefix(p.location, "/practice/") {
+	if p.status != http.StatusSeeOther || !strings.HasPrefix(p.location, "/sessions/") {
 		b.t.Fatalf("start practice: status %d to %q", p.status, p.location)
 	}
 	return p.location
@@ -66,14 +66,20 @@ func TestPracticeFromStartToEnd(t *testing.T) {
 	b.get(session).wantPage(t, http.StatusOK, "2 corrette su 3")
 }
 
+// wantNoClues checks that a page does not tell which option is correct.
+func wantNoClues(t *testing.T, body string) {
+	t.Helper()
+	for _, clue := range []string{"Perché sì", "correct", "Corrett", "wrong", "Risposta corretta", "verdict", "met-00"} {
+		if strings.Contains(body, clue) {
+			t.Errorf("the page contains %q:\n%s", clue, body)
+		}
+	}
+}
+
 func TestOpenQuestionDoesNotRevealTheAnswer(t *testing.T) {
 	b := openBrowser(t, newTestApp(t))
 	body := b.get(b.startPractice() + "/questions/1").body
-	for _, clue := range []string{"Perché sì", "correct", "Risposta corretta", "verdict", "met-00"} {
-		if strings.Contains(body, clue) {
-			t.Errorf("the open question contains %q:\n%s", clue, body)
-		}
-	}
+	wantNoClues(t, body)
 }
 
 func TestAnswerCannotBeChanged(t *testing.T) {

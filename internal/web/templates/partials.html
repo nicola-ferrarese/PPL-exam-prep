@@ -1,0 +1,27 @@
+{{/* Pieces shared by several pages. */}}
+
+{{define "prompt"}}
+<div class="prompt prose">{{.Prompt}}</div>
+{{with .Image}}<img class="figure" src="{{.URL}}" alt="{{.Alt}}">{{end}}
+{{end}}
+
+{{/* The top of every page of an open exam. */}}
+{{define "exam-status"}}
+<div>
+  <p class="hint">{{.T "exam.title"}} · {{.Data.Exam.SubjectName}}</p>
+  <p><strong>{{template "title" .}}</strong></p>
+</div>
+<p class="timer"><span class="hint">{{.T "exam.time_left"}}</span>
+  <exam-timer role="timer" seconds="{{.Data.Exam.SecondsLeft}}" href="{{.Data.Exam.SessionURL}}">{{.Data.Exam.Clock}}</exam-timer></p>
+{{end}}
+
+{{define "exam-questions"}}
+<nav aria-label="{{.T "exam.questions"}}">
+  <ol class="answers">
+    {{- range .Data.Exam.Questions}}
+    <li><a class="{{if .Answered}}answered{{end}}" href="{{.URL}}"
+      aria-label="{{.Number}}: {{if .Answered}}{{$.T "exam.answered"}}{{else}}{{$.T "exam.not_answered"}}{{end}}">{{.Number}}</a></li>
+    {{- end}}
+  </ol>
+</nav>
+{{end}}

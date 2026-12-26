@@ -1,0 +1,25 @@
+{{define "title"}}{{.T "practice.progress" .Data.Number .Data.Total}}{{end}}
+
+{{define "content"}}
+<article class="reading" hx-boost="true" hx-target="#main">
+  <header class="progress">{{template "exam-status" .}}</header>
+
+  <section class="card" lang="it">
+    {{template "prompt" .Data}}
+    <form class="options" method="post" action="{{.Data.AnswerURL}}">
+      {{- range .Data.Options}}
+      <button class="option" name="option" value="{{.ID}}" aria-pressed="{{.Chosen}}">{{.HTML}}</button>
+      {{- end}}
+    </form>
+  </section>
+
+  <div class="pager">
+    {{with .Data.PreviousURL}}<a class="button" href="{{.}}">← {{$.T "exam.previous"}}</a>{{end}}
+    <a class="button primary" href="{{.Data.NextURL}}">
+      {{- if eq .Data.Number .Data.Total}}{{.T "exam.overview"}}{{else}}{{.T "exam.next"}}{{end}} →</a>
+  </div>
+
+  {{template "exam-questions" .}}
+  <p class="hint"><a href="{{.Data.Exam.SessionURL}}">{{.T "exam.to_hand_in"}}</a></p>
+</article>
+{{end}}
