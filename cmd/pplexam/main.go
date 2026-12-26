@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nicola-ferrarese/ppl-exam-preparation/internal/config"
-	"github.com/nicola-ferrarese/ppl-exam-preparation/internal/web"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/config"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/web"
 )
 
 const usage = `Usage: pplexam <command>
