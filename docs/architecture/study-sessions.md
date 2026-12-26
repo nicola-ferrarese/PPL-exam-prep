@@ -16,7 +16,7 @@ stateDiagram-v2
     result --> waiting : next question, or jump
     result --> Finished : last question answered
     waiting --> Finished : finish early
-    waiting --> Finished : 30 minutes without activity
+    waiting --> Finished : a new one is started
     Finished --> [*]
 ```
 
@@ -24,8 +24,12 @@ The boxes above the question lead to any other question, in any order. "Next" go
 one without an answer and starts over at the end, so skipped questions come up again. An
 answer is final, because the page has shown the correct one.
 
-A session that you walked away
-from ends with your last answer, so the break does not count as study time.
+A practice has no time limit. It stays open until you complete it, finish it or start a new one
+in the same subject, so you can continue it on another day. There is at most one open session per
+user, subject and mode, and the database enforces that with a unique index.
+
+A question can be marked for review in every mode. The mark belongs to the session and changes
+neither answers nor statistics.
 
 "Showing the result" is a page, not a stored state: the database only knows which
 questions have an answer.
@@ -60,12 +64,12 @@ session should have ended already:
 flowchart TD
     load[Load the session] --> finished{Finished?}
     finished -->|yes| done[Return it]
-    finished -->|no| over{"Past the deadline,<br/>or idle for 30 minutes?"}
+    finished -->|no| over{"Past the deadline,<br/>or everything answered?"}
     over -->|no| done
     over -->|yes| close[Store the end time] --> done
 ```
 
-The end time is the deadline, not the moment of the check. Statistics and mistakes close
+The end time is the deadline or the last answer, not the moment of the check. Statistics and mistakes close
 the expired exams of a user in the same way before they count anything.
 
 The countdown in the browser is only a display. Stopping it changes nothing.

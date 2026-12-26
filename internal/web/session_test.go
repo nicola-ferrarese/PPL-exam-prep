@@ -104,10 +104,10 @@ func TestInvalidOptionShowsTheQuestionAgain(t *testing.T) {
 
 // boxes returns the classes and numbers of the question boxes on a page.
 func (p page) boxes() string {
-	box := regexp.MustCompile(`<li><a class="(\w*)" href="[^"]+"( aria-current="true")?[^>]*>(\d+)`)
+	box := regexp.MustCompile(`<li><a class="([\w ]*)" href="[^"]+"( aria-current="true")?[^>]*>(\d+)`)
 	var found []string
 	for _, match := range box.FindAllStringSubmatch(p.body, -1) {
-		text := match[3] + match[1]
+		text := match[3] + strings.ReplaceAll(match[1], " ", "+")
 		if match[2] != "" {
 			text = "[" + text + "]"
 		}
@@ -144,6 +144,44 @@ func TestQuestionsInAnyOrder(t *testing.T) {
 	b.post(session+"/finish", nil).wantRedirect(t, session)
 	b.get(session).wantBoxes(t, "2wrong 3correct") // question 1 has nothing to show
 	b.get(second).wantBoxes(t, "[2wrong] 3correct")
+}
+
+func TestMarkQuestion(t *testing.T) {
+	b := openBrowser(t, newTestApp(t))
+	session := b.startPractice()
+	first := session + "/questions/1"
+	mark, unmark := url.Values{"marked": {"true"}}, url.Values{"marked": {"false"}}
+
+	b.get(first).wantPage(t, http.StatusOK, `name="marked" value="true" aria-pressed="false"`)
+	b.post(first+"/mark", mark).wantRedirect(t, first)
+	b.get(first).wantBoxes(t, "[1+marked] 2 3")
+	b.get(first).wantPage(t, http.StatusOK, `name="marked" value="false" aria-pressed="true"`)
+
+	b.answer(first, "Errata")
+	b.get(first).wantBoxes(t, "[1wrong+marked] 2 3")
+	b.post(session+"/finish", nil)
+	b.get(session).wantBoxes(t, "1wrong+marked")
+	b.post(first+"/mark", unmark).wantRedirect(t, first)
+	b.get(first).wantBoxes(t, "[1wrong]")
+
+	b.post(session+"/questions/4/mark", mark).wantPage(t, http.StatusNotFound, "")
+}
+
+func TestContinuePractice(t *testing.T) {
+	b := openBrowser(t, newTestApp(t))
+	const subject = "/subjects/meteorologia"
+	session := b.startPractice()
+	b.answer(session+"/questions/1", "Errata")
+	b.get(subject).wantPage(t, http.StatusOK, `href="`+session+`">Continua (1 su 3)`)
+	b.get(session).wantRedirect(t, session+"/questions/2")
+
+	review := b.post("/mistakes", meteorology).location
+	b.get(subject).wantPage(t, http.StatusOK, `href="`+review+`">Continua (0 su 1)`)
+
+	b.post(session+"/finish", nil)
+	if body := b.get(subject).body; strings.Contains(body, `href="`+session+`"`) {
+		t.Error("a finished practice can be continued")
+	}
 }
 
 func TestPracticeLengths(t *testing.T) {
@@ -197,7 +235,7 @@ func TestPracticeIsPrivate(t *testing.T) {
 			t.Errorf("GET %s = %d, want 404", path, got)
 		}
 	}
-	for _, path := range []string{session + "/questions/1", session + "/finish"} {
+	for _, path := range []string{session + "/questions/1", session + "/questions/1/mark", session + "/finish"} {
 		if got := other.post(path, nil).status; got != http.StatusNotFound {
 			t.Errorf("POST %s = %d, want 404", path, got)
 		}

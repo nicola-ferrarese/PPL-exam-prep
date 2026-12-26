@@ -12,8 +12,7 @@ import (
 // decided by study.Session, never here.
 
 // showSession shows the result of a finished session. An open exam gets an
-// overview, and open practice leads to a question
-// without an answer.
+// overview, and open practice continues where the user left off.
 func (a *app) showSession(w http.ResponseWriter, r *http.Request) {
 	session, ok := a.requestedSession(w, r)
 	if !ok {
@@ -31,7 +30,7 @@ func (a *app) showSession(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	next, _ := session.NextOpen(0) // open practice always has one
+	next, _ := session.Resume() // open practice always has one
 	http.Redirect(w, r, questionURL(session.ID, next.Number), http.StatusSeeOther)
 }
 
@@ -83,6 +82,20 @@ func (a *app) answerQuestion(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, questionURL(sessionID, number), http.StatusSeeOther)
 	default:
 		a.serverError(w, r, err)
+	}
+}
+
+func (a *app) markQuestion(w http.ResponseWriter, r *http.Request) {
+	sessionID, number := int64(pathNumber(r, "id")), pathNumber(r, "number")
+	marked := r.PostFormValue("marked") == "true"
+	err := a.Study.Mark(r.Context(), visitorFrom(r).User.ID, sessionID, number, marked)
+	switch {
+	case errors.Is(err, study.ErrNotFound):
+		http.NotFound(w, r)
+	case err != nil:
+		a.serverError(w, r, err)
+	default:
+		http.Redirect(w, r, questionURL(sessionID, number), http.StatusSeeOther)
 	}
 }
 

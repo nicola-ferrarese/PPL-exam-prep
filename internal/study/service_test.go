@@ -44,8 +44,8 @@ func (r *memoryRepository) Subject(_ context.Context, slug string) (question.Sub
 	return question.Subject{Slug: slug, Exam: question.ExamRules{Questions: 2, Minutes: 20}}, nil
 }
 
-func (r *memoryRepository) OpenExam(context.Context, int64, string) (int64, error) {
-	if r.session.Mode != ModeExam || r.session.Finished() {
+func (r *memoryRepository) OpenSession(_ context.Context, _ int64, _ string, mode Mode) (int64, error) {
+	if r.session.Mode != mode || r.session.Finished() {
 		return 0, ErrNotFound
 	}
 	return r.session.ID, nil
@@ -72,6 +72,11 @@ func (r *memoryRepository) Session(_ context.Context, userID, sessionID int64) (
 
 func (r *memoryRepository) SaveAnswer(_ context.Context, _ int64, number int, a Answer) error {
 	r.session.Items[number-1].Answer = &a
+	return nil
+}
+
+func (r *memoryRepository) MarkItem(_ context.Context, _ int64, number int, marked bool) error {
+	r.session.Items[number-1].Marked = marked
 	return nil
 }
 
@@ -245,20 +250,49 @@ func TestFinishEarly(t *testing.T) {
 	}
 }
 
-func TestIdleSessionCloses(t *testing.T) {
+func TestPracticeCanBeContinued(t *testing.T) {
+	f := newFixture()
+	wantOpen := func(want bool) {
+		t.Helper()
+		_, isOpen, err := f.OpenSession(t.Context(), testUser, testSlug, ModePractice)
+		if err != nil || isOpen != want {
+			t.Errorf("open = %v, %v; want %v", isOpen, err, want)
+		}
+	}
+	wantOpen(false)
+	id := f.start(t)
+	f.answer(t, id, 2, correctID) // question 1 is skipped
+
+	f.now = f.now.Add(7 * 24 * time.Hour)
+	wantOpen(true)
+	if next, _ := f.session(t, id).Resume(); next.Number != 3 {
+		t.Errorf("continues with question %d, want 3, after the latest answer", next.Number)
+	}
+	f.answer(t, id, 3, correctID)
+	if next, _ := f.session(t, id).Resume(); next.Number != 1 {
+		t.Errorf("continues with question %d, want 1, the skipped one", next.Number)
+	}
+	f.answer(t, id, 1, correctID)
+	wantOpen(false)
+}
+
+func TestMark(t *testing.T) {
 	f := newFixture()
 	id := f.start(t)
-	f.now = f.now.Add(time.Minute)
-	f.answer(t, id, 1, correctID)
-	lastAnswer := f.now
-
-	f.now = lastAnswer.Add(idleLimit)
-	if f.session(t, id).Finished() {
-		t.Error("closed too early")
+	for _, marked := range []bool{true, true, false} {
+		if err := f.Mark(t.Context(), testUser, id, 2, marked); err != nil {
+			t.Fatal(err)
+		}
+		s := f.session(t, id)
+		if s.Items[1].Marked != marked || s.Items[0].Marked {
+			t.Errorf("after Mark(2, %v): items = %+v", marked, s.Items)
+		}
 	}
-	f.now = lastAnswer.Add(idleLimit + time.Second)
-	if got := f.session(t, id).FinishedAt; !got.Equal(lastAnswer) {
-		t.Errorf("finished at %s, want the time of the last answer, %s", got, lastAnswer)
+	if err := f.Mark(t.Context(), testUser, id, 99, true); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown question: error = %v, want ErrNotFound", err)
+	}
+	if err := f.Mark(t.Context(), testUser+1, id, 1, true); !errors.Is(err, ErrNotFound) {
+		t.Errorf("session of somebody else: error = %v, want ErrNotFound", err)
 	}
 }
 

@@ -92,6 +92,7 @@ classDiagram
         +CanAnswer(number) bool
         +Reveals(number) bool
         +NextOpen(number) Item
+        +Resume() Item
         +Score() Score
     }
     class Mode {
@@ -104,6 +105,7 @@ classDiagram
         +Number int
         +QuestionID int64
         +ShuffleSeed int64
+        +Marked bool
     }
     class Answer {
         +OptionID int64

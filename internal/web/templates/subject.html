@@ -8,6 +8,10 @@
 <section class="card">
   <h2>{{.T "practice.title"}}</h2>
   <p>{{.T "practice.intro"}}</p>
+  {{with .Data.OpenPractice}}
+  <a class="button primary" href="{{.URL}}">{{$.T "practice.continue" .Answered .Total}}</a>
+  <p class="hint separate">{{$.T "practice.replace_hint"}}</p>
+  {{end}}
   <form class="stack" method="post" action="/practice">
     <input type="hidden" name="subject" value="{{.Data.Slug}}">
     <label for="count">{{.T "practice.count"}}</label>
@@ -17,17 +21,21 @@
       {{- end}}
       <option value="{{.Data.AllQuestions}}">{{.T "practice.all" .Data.QuestionCount}}</option>
     </select>
-    <button class="primary">{{.T "practice.start"}}</button>
+    <button class="{{if .Data.OpenPractice}}secondary{{else}}primary{{end}}">{{.T "practice.start"}}</button>
   </form>
 </section>
 
 <section class="card">
   <h2>{{.T "mistakes.title"}}</h2>
+  {{with .Data.OpenMistakes}}
+  <a class="button primary" href="{{.URL}}">{{$.T "practice.continue" .Answered .Total}}</a>
+  <p class="hint separate">{{$.T "practice.replace_hint"}}</p>
+  {{end}}
   {{if .Data.MistakeCount}}
   <p>{{.T "mistakes.intro" .Data.MistakeCount}}</p>
   <form class="stack" method="post" action="/mistakes">
     <input type="hidden" name="subject" value="{{.Data.Slug}}">
-    <button class="primary">{{.T "mistakes.start"}}</button>
+    <button class="{{if .Data.OpenMistakes}}secondary{{else}}primary{{end}}">{{.T "mistakes.start"}}</button>
   </form>
   {{else}}
   <p>{{.T "mistakes.none"}}</p>

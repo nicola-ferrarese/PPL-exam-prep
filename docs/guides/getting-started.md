@@ -19,7 +19,7 @@ Your data is in the folder `data`. It stays there when you stop the app with
 
 | Mode | Questions | Result | Time |
 |---|---|---|---|
-| Practice | You choose how many, or all. New ones first, then those you have not seen for longest | After each question | No limit. Ends after 30 idle minutes |
+| Practice | You choose how many, or all. New ones first, then those you have not seen for longest | After each question | No limit. You can continue another day |
 | Exam | A random selection, as many as in the real exam | At the end. 75% passes | Limited, also when you close the page |
 | Mistakes | Those you got wrong the last time | After each question | As in practice |
 
@@ -27,8 +27,12 @@ The numbered boxes above a question lead to every question of the session, and s
 you got right. Click "Questions" to hide them. On a phone they start hidden, and the bar stays at the
 top of the screen.
 
-A practice ends 30 minutes after your last answer. Your answers count, and the next practice
-starts with the questions you have not seen yet.
+"Mark for review" puts a coloured corner on the box of a question, so you find it again before
+you finish. It works in every mode.
+
+You can leave a practice at any time. "Continue" on the page of the subject brings you back to
+where you were. Starting a new practice in the same subject ends the old one; your answers count
+either way.
 
 A question leaves the mistakes as soon as you answer it correctly, in any mode.
 

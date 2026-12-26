@@ -74,6 +74,7 @@ erDiagram
         integer number PK
         integer question_id FK
         integer shuffle_seed
+        integer marked "for review"
         integer answered_at
         integer is_correct
         integer seconds_spent

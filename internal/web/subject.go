@@ -18,12 +18,21 @@ var practiceLengths = []int{10, 20, 50}
 // subjectView is the data of the subject page, which offers the study modes.
 type subjectView struct {
 	subjectCard
+	OpenPractice    *openSessionView // nil when there is none to continue
+	OpenMistakes    *openSessionView
 	PracticeLengths []int // shorter than the whole subject
 	AllQuestions    int   // the form value that asks for all questions
 	MistakeCount    int
 	ExamQuestions   int
 	ExamMinutes     int
 	ExamIsOpen      bool
+}
+
+// openSessionView is a session the user can continue.
+type openSessionView struct {
+	URL      string
+	Answered int
+	Total    int
 }
 
 func (a *app) showSubject(w http.ResponseWriter, r *http.Request) {
@@ -42,20 +51,42 @@ func (a *app) showSubject(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
-	_, examIsOpen, err := a.Study.OpenExam(r.Context(), v.User.ID, summary.Slug)
+	openPractice, err := a.openSession(r.Context(), v.User.ID, summary.Slug, study.ModePractice)
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	openMistakes, err := a.openSession(r.Context(), v.User.ID, summary.Slug, study.ModeMistakes)
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	openExam, err := a.openSession(r.Context(), v.User.ID, summary.Slug, study.ModeExam)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
 	}
 	a.render(w, r, http.StatusOK, subjectPage, subjectView{
 		subjectCard:     newSubjectCard(summary, v.Language),
+		OpenPractice:    openPractice,
+		OpenMistakes:    openMistakes,
 		PracticeLengths: lengthsBelow(summary.QuestionCount),
 		AllQuestions:    study.MaxPracticeQuestions,
 		MistakeCount:    len(mistakes),
 		ExamQuestions:   min(summary.Exam.Questions, summary.QuestionCount),
 		ExamMinutes:     summary.Exam.Minutes,
-		ExamIsOpen:      examIsOpen,
+		ExamIsOpen:      openExam != nil,
 	})
+}
+
+// openSession returns nil when there is no session to continue.
+func (a *app) openSession(ctx context.Context, userID int64, slug string, mode study.Mode) (*openSessionView, error) {
+	session, isOpen, err := a.Study.OpenSession(ctx, userID, slug, mode)
+	if err != nil || !isOpen {
+		return nil, err
+	}
+	score := session.Score()
+	return &openSessionView{URL: sessionURL(session.ID), Answered: score.Answered, Total: score.Total}, nil
 }
 
 func lengthsBelow(questionCount int) []int {

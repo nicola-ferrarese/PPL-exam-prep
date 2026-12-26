@@ -15,9 +15,6 @@ const (
 	// more than any subject has, so it also serves to ask for all questions.
 	MaxPracticeQuestions = 1000
 
-	// idleLimit ends sessions that the user walked away from.
-	idleLimit = 30 * time.Minute
-
 	// maxAnswerDuration keeps breaks from counting as study time.
 	maxAnswerDuration = 5 * time.Minute
 )
@@ -49,7 +46,8 @@ type Repository interface {
 	Subject(ctx context.Context, slug string) (question.Subject, error)
 
 	// CreateSession stores a new session for the subject with the given slug.
-	// It ignores the session's ID and returns the new one.
+	// It ignores the session's ID and returns the new one. An open session of
+	// the same user, subject and mode ends, so there is never more than one.
 	CreateSession(ctx context.Context, session Session) (int64, error)
 
 	// Session finds a session only if it belongs to the user.
@@ -63,8 +61,11 @@ type Repository interface {
 	// returns ErrFinished if the session has ended.
 	ChangeAnswer(ctx context.Context, sessionID int64, number int, answer Answer) error
 
-	// OpenExam returns the ID of the user's unfinished exam in a subject.
-	OpenExam(ctx context.Context, userID int64, subjectSlug string) (int64, error)
+	// MarkItem sets or removes the mark of an item.
+	MarkItem(ctx context.Context, sessionID int64, number int, marked bool) error
+
+	// OpenSession returns the ID of the user's unfinished session in a subject.
+	OpenSession(ctx context.Context, userID int64, subjectSlug string, mode Mode) (int64, error)
 
 	FinishSession(ctx context.Context, sessionID int64, at time.Time) error
 
@@ -87,7 +88,8 @@ func NewService(repo Repository) *Service {
 }
 
 // StartPractice begins a practice session and returns its ID. The session is
-// shorter than count when the subject has fewer questions.
+// shorter than count when the subject has fewer questions. It replaces a
+// practice that is still open.
 func (s *Service) StartPractice(ctx context.Context, userID int64, subjectSlug string, count int) (int64, error) {
 	if count < 1 || count > MaxPracticeQuestions {
 		return 0, ErrInvalidCount
@@ -125,9 +127,9 @@ func (s *Service) StartMistakes(ctx context.Context, userID int64, subjectSlug s
 // StartExam begins an exam and returns its ID. An exam that is still open is
 // continued, so leaving and starting again gives no extra time.
 func (s *Service) StartExam(ctx context.Context, userID int64, subjectSlug string) (int64, error) {
-	openID, isOpen, err := s.OpenExam(ctx, userID, subjectSlug)
+	open, isOpen, err := s.OpenSession(ctx, userID, subjectSlug, ModeExam)
 	if err != nil || isOpen {
-		return openID, err
+		return open.ID, err
 	}
 	subject, err := s.repo.Subject(ctx, subjectSlug)
 	if err != nil {
@@ -145,20 +147,20 @@ func (s *Service) StartExam(ctx context.Context, userID int64, subjectSlug strin
 	}, questionIDs)
 }
 
-// OpenExam returns the ID of the exam the user can still continue, if any.
-func (s *Service) OpenExam(ctx context.Context, userID int64, subjectSlug string) (sessionID int64, isOpen bool, err error) {
-	sessionID, err = s.repo.OpenExam(ctx, userID, subjectSlug)
+// OpenSession returns the session the user can still continue, if any.
+func (s *Service) OpenSession(ctx context.Context, userID int64, subjectSlug string, mode Mode) (session Session, isOpen bool, err error) {
+	sessionID, err := s.repo.OpenSession(ctx, userID, subjectSlug, mode)
 	if errors.Is(err, ErrNotFound) {
-		return 0, false, nil
+		return Session{}, false, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("find open exam: %w", err)
+		return Session{}, false, fmt.Errorf("find open session: %w", err)
 	}
-	session, err := s.Session(ctx, userID, sessionID) // closes it if time is up
+	session, err = s.Session(ctx, userID, sessionID) // closes it if it should have ended
 	if err != nil {
-		return 0, false, err
+		return Session{}, false, err
 	}
-	return sessionID, !session.Finished(), nil
+	return session, !session.Finished(), nil
 }
 
 // start completes a new session with its questions and stores it.
@@ -257,6 +259,22 @@ func (s *Service) evaluate(ctx context.Context, session Session, item Item, opti
 		duration += item.Answer.Duration // the time before changing the answer
 	}
 	return Answer{OptionID: option.ID, Correct: option.Correct, At: now, Duration: duration}, nil
+}
+
+// Mark sets or removes the user's mark on a question. It says nothing about the
+// answer, so it is allowed at any time.
+func (s *Service) Mark(ctx context.Context, userID, sessionID int64, number int, marked bool) error {
+	session, err := s.Session(ctx, userID, sessionID)
+	if err != nil {
+		return err
+	}
+	if _, exists := session.Item(number); !exists {
+		return ErrNotFound
+	}
+	if err := s.repo.MarkItem(ctx, session.ID, number, marked); err != nil {
+		return fmt.Errorf("mark question: %w", err)
+	}
+	return nil
 }
 
 // Finish ends a session early. Finishing twice is not an error.

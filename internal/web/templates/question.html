@@ -58,14 +58,19 @@
     <div class="prose" lang="it">{{.}}</div>
   </section>
   {{end}}
-  {{if $.Data.NextURL}}
-  <a class="button primary" href="{{$.Data.NextURL}}">{{$.T "practice.next"}}</a>
+  {{end}}
+  <div class="pager">
+  {{template "mark" .}}
+  {{if .Data.Result}}
+  {{if .Data.NextURL}}
+  <a class="button primary" href="{{.Data.NextURL}}">{{.T "practice.next"}}</a>
   {{else}}
-  <a class="button primary" href="{{$.Data.SessionURL}}">{{$.T "practice.show_summary"}}</a>
+  <a class="button primary" href="{{.Data.SessionURL}}">{{.T "practice.show_summary"}}</a>
   {{end}}
   {{else}}
-  {{with $.Data.NextURL}}<a class="button" href="{{.}}">{{$.T "practice.skip"}}</a>{{end}}
+  {{with .Data.NextURL}}<a class="button" href="{{.}}">{{$.T "practice.skip"}}</a>{{end}}
   {{end}}
+  </div>
 </article>
 </div>
 {{end}}

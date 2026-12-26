@@ -45,6 +45,7 @@ type Item struct {
 	QuestionID  int64
 	ShuffleSeed int64   // decides the order of the options
 	Answer      *Answer // nil until answered
+	Marked      bool    // the user wants to look at it again
 }
 
 // Answer is what the user chose. Correct is stored and not looked up again, so
@@ -104,6 +105,19 @@ func (s Session) NextOpen(number int) (Item, bool) {
 	return Item{}, false
 }
 
+// Resume returns the question to continue with: the next one without an answer
+// after the latest answer.
+func (s Session) Resume() (Item, bool) {
+	latest := 0
+	var latestAt time.Time
+	for _, item := range s.Items {
+		if item.Answer != nil && !item.Answer.At.Before(latestAt) {
+			latest, latestAt = item.Number, item.Answer.At
+		}
+	}
+	return s.NextOpen(latest)
+}
+
 // Score counts the results so far.
 func (s Session) Score() Score {
 	score := Score{Total: len(s.Items)}
@@ -131,15 +145,13 @@ func (s Session) lastActivity() time.Time {
 }
 
 // automaticEnd returns when the session ended without the user's doing: at the
-// deadline of an exam, or with the last activity of a practice that is
-// completely answered or abandoned.
+// deadline of an exam, or with the last answer of a practice. An incomplete
+// practice stays open, so that the user can continue it on another day.
 func (s Session) automaticEnd(now time.Time) (end time.Time, ended bool) {
 	if s.Mode == ModeExam {
 		return s.Deadline, !now.Before(s.Deadline)
 	}
-	last := s.lastActivity()
-	completed := s.Score().Answered == len(s.Items)
-	return last, completed || now.Sub(last) > idleLimit
+	return s.lastActivity(), s.Score().Answered == len(s.Items)
 }
 
 // Score is the result of a session.

@@ -17,15 +17,15 @@ Read `study/session.go` first. It has the types and no dependencies.
 ## Rules in one place
 
 `internal/study` decides everything that matters: one answer per question,
-sessions that end after 30 idle minutes. The handlers only translate between
+sessions that end with the last answer. The handlers only translate between
 HTTP and these rules, and the store only saves. That is why
 `study/service_test.go` can test the rules without a database or a browser.
 
 ## Making time testable
 
 `Service.now` is a field holding a function. In production it is `time.Now`; in
-tests it returns a time the test controls. Checking the 30 minute limit then
-takes microseconds.
+tests it returns a time the test controls. Checking what happens a week later
+then takes microseconds.
 
 ## Absent values
 
@@ -70,9 +70,9 @@ switch, which is outside `<main>`.
 
 ## Try it
 
-1. Change `idleLimit` to one minute and run the study tests. One fails: which
-   assumption does it make? Why does `TestIdleSessionCloses` still pass?
+1. Change `maxAnswerDuration` to ten seconds and run the study tests. Which
+   tests fail, and why does `TestLongBreakIsNotStudyTime` still pass?
 2. Remove `AND answered_at IS NULL` from `SaveAnswer`. Which test fails, and
    which one still passes thanks to the check in `Service.Answer`?
 3. Show the time spent on each answer in the summary. You need `Answer.Duration`,
-   a new field in `answerLink` and a change in `summary.html`.
+   a new field in `questionLink` and a change in `partials.html`.

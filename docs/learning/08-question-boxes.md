@@ -51,7 +51,5 @@ row as there is room for, so no screen size is mentioned.
 
 1. Remove `&& item.Number != number` from `NextOpen` and run the tests. What would "Skip" do
    at the last open question?
-2. Remove `completed ||` from `automaticEnd`. Which tests fail, and where does the session page
-   lead after the last answer?
-3. Add a "review later" mark to a box. Think first: is it part of the session or of the
-   question, and which layer needs which change?
+2. Make `automaticEnd` always return `false` for practice. Which tests fail, and where does the
+   session page lead after the last answer?

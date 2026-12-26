@@ -13,7 +13,7 @@ They share the same pages under `/sessions/...`. Three methods in
 |---|---|---|
 | `CanAnswer` | Only the current question | Any, until the end |
 | `Reveals` | After answering | Only after the end |
-| `automaticEnd` | 30 idle minutes | The deadline |
+| `automaticEnd` | Everything answered | The deadline |
 
 Handlers and views ask these methods and never compare modes to decide what is
 allowed. A new page can then not forget a rule.
@@ -79,4 +79,5 @@ timers down in background tabs.
    `00005_counted_answers.sql` (it came with milestone 6), but keep the
    semicolon. See which tests notice.
 3. Let the user mark an exam question "to check later". Think first: where does
-   the mark live, which layer changes it, and which test would you write?
+   the mark live, which layer changes it, and which test would you write? Then
+   compare with [Continue and mark](09-continue-and-mark.md).

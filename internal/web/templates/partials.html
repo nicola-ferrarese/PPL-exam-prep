@@ -17,14 +17,22 @@
 
 {{/* The numbered boxes of a session. */}}
 {{define "question-boxes"}}
-<ol class="boxes">
+<ol class="boxes" id="boxes">
   {{- range .Data.Boxes.Links}}
-  <li><a class="{{if .HasResult}}{{if .WasCorrect}}correct{{else}}wrong{{end}}{{else if .Answered}}answered{{end}}" href="{{.URL}}"
+  <li><a class="{{if .HasResult}}{{if .WasCorrect}}correct{{else}}wrong{{end}}{{else if .Answered}}answered{{end}}{{if .Marked}} marked{{end}}" href="{{.URL}}"
     {{- if .Current}} aria-current="true"{{end}}
-    aria-label="{{$.T "boxes.question" .Number}}: {{if not .Answered}}{{$.T "boxes.open"}}{{else if not .HasResult}}{{$.T "boxes.answered"}}{{else if .WasCorrect}}{{$.T "practice.correct"}}{{else}}{{$.T "practice.wrong"}}{{end}}">
+    aria-label="{{$.T "boxes.question" .Number}}: {{if not .Answered}}{{$.T "boxes.open"}}{{else if not .HasResult}}{{$.T "boxes.answered"}}{{else if .WasCorrect}}{{$.T "practice.correct"}}{{else}}{{$.T "practice.wrong"}}{{end}}{{if .Marked}}, {{$.T "boxes.marked"}}{{end}}">
     {{- .Number}}{{if .HasResult}}<small>{{if .WasCorrect}}✓{{else}}✗{{end}}</small>{{end}}</a></li>
   {{- end}}
 </ol>
+{{end}}
+
+{{/* The button to mark a question for review. HTMX replaces only the button and
+     the boxes, so the page does not move. */}}
+{{define "mark"}}
+<form id="mark" method="post" action="{{.Data.MarkURL}}" hx-target="this" hx-select="#mark" hx-select-oob="#boxes" hx-swap="outerHTML show:none" hx-push-url="false">
+  <button id="mark-button" class="mark" name="marked" value="{{not .Data.Marked}}" aria-pressed="{{.Data.Marked}}">⚑ {{.T "mark.button"}}</button>
+</form>
 {{end}}
 
 {{/* The boxes above a question. The user can hide them; question-panel.js

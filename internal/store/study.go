@@ -95,6 +95,16 @@ func (s *Store) CreateSession(ctx context.Context, session study.Session) (int64
 	}
 	defer tx.Rollback()
 
+	const finishOpen = `
+		UPDATE study_sessions SET finished_at = ?
+		WHERE user_id = ? AND mode = ? AND finished_at IS NULL
+		  AND subject_id = (SELECT id FROM subjects WHERE slug = ?)`
+	_, err = tx.ExecContext(ctx, finishOpen,
+		session.StartedAt.Unix(), session.UserID, session.Mode, session.Subject.Slug)
+	if err != nil {
+		return 0, fmt.Errorf("finish open session: %w", err)
+	}
+
 	const insertSession = `
 		INSERT INTO study_sessions (user_id, subject_id, mode, started_at, deadline_at)
 		SELECT ?, id, ?, ?, ? FROM subjects WHERE slug = ?
@@ -159,7 +169,7 @@ func timeOrZero(seconds sql.Null[int64]) time.Time {
 
 func (s *Store) sessionItems(ctx context.Context, sessionID int64) ([]study.Item, error) {
 	const query = `
-		SELECT number, question_id, shuffle_seed, answered_at, is_correct, seconds_spent, chosen_option_id
+		SELECT number, question_id, shuffle_seed, marked, answered_at, is_correct, seconds_spent, chosen_option_id
 		FROM study_items
 		WHERE session_id = ?
 		ORDER BY number`
@@ -174,7 +184,7 @@ func (s *Store) sessionItems(ctx context.Context, sessionID int64) ([]study.Item
 		var item study.Item
 		var answeredAt, secondsSpent, optionID sql.Null[int64]
 		var correct sql.Null[bool]
-		err := rows.Scan(&item.Number, &item.QuestionID, &item.ShuffleSeed,
+		err := rows.Scan(&item.Number, &item.QuestionID, &item.ShuffleSeed, &item.Marked,
 			&answeredAt, &correct, &secondsSpent, &optionID)
 		if err != nil {
 			return nil, err
@@ -238,17 +248,22 @@ func (s *Store) ChangeAnswer(ctx context.Context, sessionID int64, number int, a
 	return nil
 }
 
-// OpenExam implements study.Repository.
-func (s *Store) OpenExam(ctx context.Context, userID int64, subjectSlug string) (int64, error) {
+// MarkItem implements study.Repository.
+func (s *Store) MarkItem(ctx context.Context, sessionID int64, number int, marked bool) error {
+	const update = `UPDATE study_items SET marked = ? WHERE session_id = ? AND number = ?`
+	_, err := s.db.ExecContext(ctx, update, marked, sessionID, number)
+	return err
+}
+
+// OpenSession implements study.Repository.
+func (s *Store) OpenSession(ctx context.Context, userID int64, subjectSlug string, mode study.Mode) (int64, error) {
 	const query = `
 		SELECT ss.id
 		FROM study_sessions ss
 		JOIN subjects s ON s.id = ss.subject_id
-		WHERE ss.user_id = ? AND s.slug = ? AND ss.mode = 'exam' AND ss.finished_at IS NULL
-		ORDER BY ss.id DESC
-		LIMIT 1`
+		WHERE ss.user_id = ? AND s.slug = ? AND ss.mode = ? AND ss.finished_at IS NULL`
 	var id int64
-	err := s.db.QueryRowContext(ctx, query, userID, subjectSlug).Scan(&id)
+	err := s.db.QueryRowContext(ctx, query, userID, subjectSlug, mode).Scan(&id)
 	return id, noRowsAs(study.ErrNotFound, err)
 }
 

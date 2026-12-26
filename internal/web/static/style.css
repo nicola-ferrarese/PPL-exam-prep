@@ -9,6 +9,8 @@
   --on-accent: light-dark(#ffffff, #10203a);
   --series-correct: light-dark(#257de0, #338ced);
   --series-wrong: light-dark(#f47230, #e76624);
+  --mark: light-dark(#6a4bb8, #bda4f5);
+  --mark-surface: light-dark(#e4def3, #332a4d);
   --success: light-dark(#17663a, #86dba6);
   --success-surface: light-dark(#e5f5ea, #173323);
   --error: light-dark(#a3221b, #ff9d94);
@@ -52,7 +54,9 @@ main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 }
 .narrow { max-width: 24rem; margin: 5vh auto 0; padding: 1.5rem; }
 .stack { display: grid; gap: .4rem; }
+.secondary { margin-top: 1rem; }
 .hint { margin: 0; color: var(--muted); font-size: .9rem; }
+.separate { margin: 1rem 0 .5rem; }
 .narrow > .hint { margin-top: 1.25rem; }
 .error {
   margin: 0 0 1rem;
@@ -175,6 +179,18 @@ button.option:hover { border-color: var(--accent); }
 .boxes .wrong { background: var(--error-surface); color: var(--error); }
 .boxes .answered { background: var(--accent); color: var(--on-accent); }
 @media (hover: hover) and (pointer: fine) { .boxes { --size: 2.25rem; } } /* a mouse is more precise */
+/* Marked for review: a folded corner, which also shows on answered questions */
+.boxes .marked { position: relative; overflow: hidden; border-color: var(--mark); }
+.boxes .marked:not(.correct, .wrong, .answered) { background: var(--mark-surface); }
+.boxes .marked::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  border: .4rem solid;
+  border-color: var(--mark) var(--mark) transparent transparent;
+}
+.boxes .answered.marked::after { border-top-color: var(--on-accent); border-right-color: var(--on-accent); }
 .boxes a:hover { border-color: var(--accent); }
 .boxes [aria-current] { outline: 3px solid var(--accent); outline-offset: 1px; }
 
@@ -199,7 +215,9 @@ exam-timer.urgent { color: var(--error); }
 .option[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 600; }
 .option[aria-pressed="true"]::after { content: "●"; margin-left: auto; color: var(--accent); }
 .pager { display: flex; gap: .75rem; margin-bottom: 1.25rem; }
-.pager .button { flex: 1; }
+.pager .button, .pager form { flex: 1; }
+.mark { width: 100%; height: 100%; }
+.mark[aria-pressed="true"] { background: var(--mark-surface); color: var(--mark); border-color: var(--mark); font-weight: 600; }
 .pager .primary { margin-top: 0; }
 .wide { width: 100%; }
 

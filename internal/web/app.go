@@ -116,6 +116,7 @@ func (a *app) routes() http.Handler {
 	private("POST /sessions/{id}/finish", a.finishSession)
 	private("GET /sessions/{id}/questions/{number}", a.showQuestion)
 	private("POST /sessions/{id}/questions/{number}", a.answerQuestion)
+	private("POST /sessions/{id}/questions/{number}/mark", a.markQuestion)
 	private("GET /stats", a.showStats)
 
 	// Only for admins.

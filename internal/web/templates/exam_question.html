@@ -15,6 +15,7 @@
     </form>
   </section>
 
+  <div class="pager">{{template "mark" .}}</div>
   <div class="pager">
     {{with .Data.PreviousURL}}<a class="button" href="{{.}}">← {{$.T "exam.previous"}}</a>{{end}}
     {{if .Data.NextURL}}

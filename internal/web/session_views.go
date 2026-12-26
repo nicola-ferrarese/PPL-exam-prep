@@ -33,6 +33,8 @@ type questionView struct {
 	Options     []optionView
 	Result      *resultView // nil while the answer must stay hidden
 	AnswerURL   string
+	Marked      bool
+	MarkURL     string
 	NextURL     string // empty when there is no other question to go to
 	SessionURL  string
 	FinishURL   string // empty when the session is finished
@@ -55,6 +57,7 @@ type questionLink struct {
 	Answered   bool
 	HasResult  bool
 	WasCorrect bool
+	Marked     bool
 }
 
 // newQuestionBoxes links to every question that can be opened. Number is the
@@ -71,6 +74,7 @@ func newQuestionBoxes(s study.Session, number int) questionBoxes {
 			Current:   item.Number == number,
 			Answered:  item.Answer != nil,
 			HasResult: s.Reveals(item.Number),
+			Marked:    item.Marked,
 		}
 		if link.HasResult {
 			link.WasCorrect = link.Answered && item.Answer.Correct
@@ -132,6 +136,8 @@ func newQuestionView(s study.Session, item study.Item, q study.Question, v visit
 		Total:       len(s.Items),
 		Prompt:      template.HTML(q.PromptHTML),
 		AnswerURL:   questionURL(s.ID, item.Number),
+		Marked:      item.Marked,
+		MarkURL:     questionURL(s.ID, item.Number) + "/mark",
 		SessionURL:  sessionURL(s.ID),
 		Boxes:       newQuestionBoxes(s, item.Number),
 	}

@@ -201,3 +201,37 @@ func TestImportKeepsStudyHistory(t *testing.T) {
 		t.Errorf("replaced option still has ID %d", id)
 	}
 }
+
+func TestNewSessionReplacesTheOpenOne(t *testing.T) {
+	f := newStudyFixture(t)
+	other := createAccount(t, f.Store, "anna")
+	othersPractice := f.createSession(t, other.ID, f.questionIDs[0])
+	exam := f.createExam(t, f.questionIDs[0])
+	old := f.createSession(t, f.userID, f.questionIDs[0])
+	current := f.createSession(t, f.userID, f.questionIDs[1])
+
+	if !f.load(t, old.ID).Finished() {
+		t.Error("the old practice is still open")
+	}
+	if f.load(t, current.ID).Finished() || f.load(t, exam.ID).Finished() {
+		t.Error("the new practice or the exam was finished")
+	}
+	got, err := f.OpenSession(t.Context(), other.ID, "meteorologia", study.ModePractice)
+	if err != nil || got != othersPractice.ID {
+		t.Errorf("other user's practice = %d, %v; want %d", got, err, othersPractice.ID)
+	}
+}
+
+func TestMarkItem(t *testing.T) {
+	f := newStudyFixture(t)
+	session := f.createSession(t, f.userID, f.questionIDs[0], f.questionIDs[1])
+	for _, marked := range []bool{true, false} {
+		if err := f.MarkItem(t.Context(), session.ID, 2, marked); err != nil {
+			t.Fatal(err)
+		}
+		items := f.load(t, session.ID).Items
+		if items[1].Marked != marked || items[0].Marked {
+			t.Errorf("after MarkItem(2, %v): items = %+v", marked, items)
+		}
+	}
+}

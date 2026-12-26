@@ -75,23 +75,23 @@ func TestChangeAnswerUntilTheExamEnds(t *testing.T) {
 func TestOpenExam(t *testing.T) {
 	f := newStudyFixture(t)
 	f.createSession(t, f.userID, f.questionIDs[0]) // practice is not an exam
-	if _, err := f.OpenExam(t.Context(), f.userID, "meteorologia"); !errors.Is(err, study.ErrNotFound) {
+	if _, err := f.OpenSession(t.Context(), f.userID, "meteorologia", study.ModeExam); !errors.Is(err, study.ErrNotFound) {
 		t.Errorf("without exam: error = %v, want ErrNotFound", err)
 	}
 
 	exam := f.createExam(t, f.questionIDs[0])
-	if got, err := f.OpenExam(t.Context(), f.userID, "meteorologia"); err != nil || got != exam.ID {
+	if got, err := f.OpenSession(t.Context(), f.userID, "meteorologia", study.ModeExam); err != nil || got != exam.ID {
 		t.Errorf("open exam = %d, %v; want %d", got, err, exam.ID)
 	}
 	other := createAccount(t, f.Store, "anna")
-	if _, err := f.OpenExam(t.Context(), other.ID, "meteorologia"); !errors.Is(err, study.ErrNotFound) {
+	if _, err := f.OpenSession(t.Context(), other.ID, "meteorologia", study.ModeExam); !errors.Is(err, study.ErrNotFound) {
 		t.Errorf("other user: error = %v, want ErrNotFound", err)
 	}
 
 	if err := f.FinishSession(t.Context(), exam.ID, time.Unix(1030, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.OpenExam(t.Context(), f.userID, "meteorologia"); !errors.Is(err, study.ErrNotFound) {
+	if _, err := f.OpenSession(t.Context(), f.userID, "meteorologia", study.ModeExam); !errors.Is(err, study.ErrNotFound) {
 		t.Errorf("finished exam: error = %v, want ErrNotFound", err)
 	}
 }

@@ -71,7 +71,6 @@ func TestExamEndsAtTheDeadline(t *testing.T) {
 	f.answer(t, id, 1, correctID)
 	deadline := f.now.Add(examDuration)
 
-	// The idle limit of practice does not apply.
 	f.now = deadline.Add(-time.Second)
 	f.answer(t, id, 1, wrongID)
 	if got := f.TimeLeft(f.session(t, id)); got != time.Second {
