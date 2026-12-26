@@ -10,20 +10,11 @@
   </p>
   {{end}}
   <section class="card">
-    {{if .Data.Answers}}
+    {{if .Data.Boxes.Links}}
     <p class="score">{{.Data.Percent}}%</p>
     <p class="hint">{{.T "summary.score" .Data.Correct .Data.OutOf}}</p>
     <h2>{{.T "summary.review"}}</h2>
-    <ol class="answers">
-      {{- range .Data.Answers}}
-      <li>
-        <a class="{{if .Correct}}correct{{else}}wrong{{end}}" href="{{.URL}}"
-           aria-label="{{.Number}}: {{if .Correct}}{{$.T "practice.correct"}}{{else}}{{$.T "practice.wrong"}}{{end}}">
-          {{- .Number}} {{if .Correct}}✓{{else}}✗{{end -}}
-        </a>
-      </li>
-      {{- end}}
-    </ol>
+    {{template "question-boxes" .}}
     {{else}}
     <p>{{.T "summary.none"}}</p>
     {{end}}

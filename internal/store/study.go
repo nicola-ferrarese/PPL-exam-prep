@@ -193,19 +193,13 @@ func (s *Store) sessionItems(ctx context.Context, sessionID int64) ([]study.Item
 }
 
 // SaveAnswer implements study.Repository.
-func (s *Store) SaveAnswer(ctx context.Context, sessionID int64, number int, answer study.Answer, finished bool) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
+func (s *Store) SaveAnswer(ctx context.Context, sessionID int64, number int, answer study.Answer) error {
 	// The last condition decides who wins if two answers arrive together.
 	const update = `
 		UPDATE study_items
 		SET answered_at = ?, is_correct = ?, seconds_spent = ?, chosen_option_id = ?
 		WHERE session_id = ? AND number = ? AND answered_at IS NULL`
-	result, err := tx.ExecContext(ctx, update,
+	result, err := s.db.ExecContext(ctx, update,
 		answer.At.Unix(), answer.Correct, int64(answer.Duration.Seconds()), answer.OptionID, sessionID, number)
 	if err != nil {
 		return err
@@ -215,14 +209,9 @@ func (s *Store) SaveAnswer(ctx context.Context, sessionID int64, number int, ans
 		return err
 	}
 	if updated == 0 {
-		return study.ErrNotCurrent
+		return study.ErrNotAnswerable
 	}
-	if finished {
-		if err := finishSession(ctx, tx, sessionID, answer.At); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	return nil
 }
 
 // ChangeAnswer implements study.Repository.
@@ -265,17 +254,8 @@ func (s *Store) OpenExam(ctx context.Context, userID int64, subjectSlug string) 
 
 // FinishSession implements study.Repository.
 func (s *Store) FinishSession(ctx context.Context, sessionID int64, at time.Time) error {
-	return finishSession(ctx, s.db, sessionID, at)
-}
-
-// execer is the part that *sql.DB and *sql.Tx have in common.
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-func finishSession(ctx context.Context, db execer, sessionID int64, at time.Time) error {
 	const update = `UPDATE study_sessions SET finished_at = ? WHERE id = ? AND finished_at IS NULL`
-	_, err := db.ExecContext(ctx, update, at.Unix(), sessionID)
+	_, err := s.db.ExecContext(ctx, update, at.Unix(), sessionID)
 	return err
 }
 

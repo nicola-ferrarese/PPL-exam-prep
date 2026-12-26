@@ -11,13 +11,15 @@ import (
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 )
 
-// practiceLengths are the session lengths offered on the subject page.
-var practiceLengths = []int{10, 20, study.MaxPracticeQuestions}
+// practiceLengths are the session lengths offered on the subject page, next to
+// all questions of the subject.
+var practiceLengths = []int{10, 20, 50}
 
 // subjectView is the data of the subject page, which offers the study modes.
 type subjectView struct {
 	subjectCard
-	PracticeLengths []int
+	PracticeLengths []int // shorter than the whole subject
+	AllQuestions    int   // the form value that asks for all questions
 	MistakeCount    int
 	ExamQuestions   int
 	ExamMinutes     int
@@ -47,12 +49,23 @@ func (a *app) showSubject(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, r, http.StatusOK, subjectPage, subjectView{
 		subjectCard:     newSubjectCard(summary, v.Language),
-		PracticeLengths: practiceLengths,
+		PracticeLengths: lengthsBelow(summary.QuestionCount),
+		AllQuestions:    study.MaxPracticeQuestions,
 		MistakeCount:    len(mistakes),
 		ExamQuestions:   min(summary.Exam.Questions, summary.QuestionCount),
 		ExamMinutes:     summary.Exam.Minutes,
 		ExamIsOpen:      examIsOpen,
 	})
+}
+
+func lengthsBelow(questionCount int) []int {
+	var lengths []int
+	for _, length := range practiceLengths {
+		if length < questionCount {
+			lengths = append(lengths, length)
+		}
+	}
+	return lengths
 }
 
 func (a *app) findSubject(ctx context.Context, slug string) (summary question.SubjectSummary, found bool, err error) {

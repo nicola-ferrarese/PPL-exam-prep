@@ -52,7 +52,7 @@ func (r *memoryRepository) OpenExam(context.Context, int64, string) (int64, erro
 }
 
 func (r *memoryRepository) ChangeAnswer(ctx context.Context, sessionID int64, number int, a Answer) error {
-	return r.SaveAnswer(ctx, sessionID, number, a, false)
+	return r.SaveAnswer(ctx, sessionID, number, a)
 }
 
 func (r *memoryRepository) CreateSession(_ context.Context, s Session) (int64, error) {
@@ -70,11 +70,8 @@ func (r *memoryRepository) Session(_ context.Context, userID, sessionID int64) (
 	return s, nil
 }
 
-func (r *memoryRepository) SaveAnswer(_ context.Context, _ int64, number int, a Answer, finished bool) error {
+func (r *memoryRepository) SaveAnswer(_ context.Context, _ int64, number int, a Answer) error {
 	r.session.Items[number-1].Answer = &a
-	if finished {
-		r.session.FinishedAt = a.At
-	}
 	return nil
 }
 
@@ -144,20 +141,46 @@ func TestPracticeFromStartToEnd(t *testing.T) {
 	if s.Finished() {
 		t.Error("finished with one question left")
 	}
-	if current, ok := s.Current(); !ok || current.Number != 3 {
-		t.Errorf("current question = %d, %v; want 3", current.Number, ok)
-	}
 	if got := s.Items[1].Answer.Duration; got != 40*time.Second {
 		t.Errorf("duration = %s, want 40s", got)
 	}
 
 	f.answer(t, id, 3, correctID)
+	lastAnswer := f.now
+	f.now = f.now.Add(time.Minute)
 	s = f.session(t, id)
-	if !s.Finished() {
-		t.Error("not finished after the last answer")
+	if !s.FinishedAt.Equal(lastAnswer) {
+		t.Errorf("finished at %s, want the time of the last answer, %s", s.FinishedAt, lastAnswer)
 	}
 	if got, want := s.Score(), (Score{Correct: 2, Answered: 3, Total: 3}); got != want || got.Percent() != 66 {
 		t.Errorf("score = %+v (%d%%), want %+v (66%%)", got, got.Percent(), want)
+	}
+}
+
+func TestPracticeInAnyOrder(t *testing.T) {
+	f := newFixture()
+	id := f.start(t)
+	wantNext := func(after, want int) {
+		t.Helper()
+		if next, _ := f.session(t, id).NextOpen(after); next.Number != want {
+			t.Errorf("next open question after %d = %d, want %d", after, next.Number, want)
+		}
+	}
+	wantNext(0, 1)
+	wantNext(1, 2)
+	wantNext(3, 1) // continues from the start
+
+	f.answer(t, id, 3, correctID)
+	if f.session(t, id).Finished() {
+		t.Error("finished with skipped questions left")
+	}
+	f.answer(t, id, 1, correctID)
+	wantNext(1, 2)
+	wantNext(2, 0) // only question 2 itself is left
+
+	f.answer(t, id, 2, correctID)
+	if !f.session(t, id).Finished() {
+		t.Error("not finished after answering everything")
 	}
 }
 
@@ -183,9 +206,8 @@ func TestAnswerErrors(t *testing.T) {
 		optionID int64
 		want     error
 	}{
-		{"question already answered", testUser, 1, correctID, ErrNotCurrent},
-		{"question skipped", testUser, 3, correctID, ErrNotCurrent},
-		{"question does not exist", testUser, 99, correctID, ErrNotCurrent},
+		{"question already answered", testUser, 1, correctID, ErrNotAnswerable},
+		{"question does not exist", testUser, 99, correctID, ErrNotAnswerable},
 		{"option does not exist", testUser, 2, 999, ErrUnknownOption},
 		{"session of somebody else", otherUser, 2, correctID, ErrNotFound},
 	}

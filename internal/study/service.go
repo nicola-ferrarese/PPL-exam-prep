@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	// MaxPracticeQuestions limits the length of a practice session.
-	MaxPracticeQuestions = 50
+	// MaxPracticeQuestions limits the length of a practice session. It is far
+	// more than any subject has, so it also serves to ask for all questions.
+	MaxPracticeQuestions = 1000
 
 	// idleLimit ends sessions that the user walked away from.
 	idleLimit = 30 * time.Minute
@@ -27,7 +28,7 @@ var (
 	ErrNoQuestions   = errors.New("the subject has no questions")
 	ErrInvalidCount  = fmt.Errorf("the number of questions must be between 1 and %d", MaxPracticeQuestions)
 	ErrFinished      = errors.New("the session is finished")
-	ErrNotCurrent    = errors.New("this question cannot be answered now")
+	ErrNotAnswerable = errors.New("this question cannot be answered now")
 	ErrUnknownOption = errors.New("the question has no such option")
 )
 
@@ -54,10 +55,9 @@ type Repository interface {
 	// Session finds a session only if it belongs to the user.
 	Session(ctx context.Context, userID, sessionID int64) (Session, error)
 
-	// SaveAnswer stores the answer to an item, and the end of the session
-	// when finished is true. It returns ErrNotCurrent if the item already has
-	// an answer.
-	SaveAnswer(ctx context.Context, sessionID int64, number int, answer Answer, finished bool) error
+	// SaveAnswer stores the answer to an item. It returns ErrNotAnswerable if
+	// the item already has an answer.
+	SaveAnswer(ctx context.Context, sessionID int64, number int, answer Answer) error
 
 	// ChangeAnswer stores the answer to an item, replacing an earlier one. It
 	// returns ErrFinished if the session has ended.
@@ -210,8 +210,7 @@ func (s *Service) Question(ctx context.Context, item Item) (Question, error) {
 	return q.shuffled(item.ShuffleSeed), nil
 }
 
-// Answer records the user's choice for a question. Practice ends with the last
-// answer; an exam stays open, so that answers can still be changed.
+// Answer records the user's choice for a question.
 func (s *Service) Answer(ctx context.Context, userID, sessionID int64, number int, optionID int64) error {
 	session, err := s.Session(ctx, userID, sessionID)
 	if err != nil {
@@ -221,7 +220,7 @@ func (s *Service) Answer(ctx context.Context, userID, sessionID int64, number in
 		return ErrFinished
 	}
 	if !session.CanAnswer(number) {
-		return ErrNotCurrent
+		return ErrNotAnswerable
 	}
 	item, _ := session.Item(number) // CanAnswer made sure that it exists
 	answer, err := s.evaluate(ctx, session, item, optionID)
@@ -232,8 +231,7 @@ func (s *Service) Answer(ctx context.Context, userID, sessionID int64, number in
 	if session.Mode == ModeExam {
 		err = s.repo.ChangeAnswer(ctx, session.ID, number, answer)
 	} else {
-		isLast := number == len(session.Items)
-		err = s.repo.SaveAnswer(ctx, session.ID, number, answer, isLast)
+		err = s.repo.SaveAnswer(ctx, session.ID, number, answer)
 	}
 	if err != nil {
 		return fmt.Errorf("save answer: %w", err)

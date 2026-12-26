@@ -33,9 +33,72 @@ type questionView struct {
 	Options     []optionView
 	Result      *resultView // nil while the answer must stay hidden
 	AnswerURL   string
-	PreviousURL string // empty at the first question
-	NextURL     string // after the last question, this leads to the session
+	NextURL     string // empty when there is no other question to go to
+	SessionURL  string
 	FinishURL   string // empty when the session is finished
+	Boxes       questionBoxes
+}
+
+// questionBoxes are the numbered links to the questions of a session.
+type questionBoxes struct {
+	Answered int
+	Total    int
+	Links    []questionLink
+}
+
+// questionLink leads to one question. It shows a result only when the session
+// reveals it.
+type questionLink struct {
+	Number     int
+	URL        string
+	Current    bool // the question on this page
+	Answered   bool
+	HasResult  bool
+	WasCorrect bool
+}
+
+// newQuestionBoxes links to every question that can be opened. Number is the
+// question on the current page, or 0.
+func newQuestionBoxes(s study.Session, number int) questionBoxes {
+	boxes := questionBoxes{Answered: s.Score().Answered, Total: len(s.Items)}
+	for _, item := range s.Items {
+		if !canOpen(s, item.Number) {
+			continue
+		}
+		link := questionLink{
+			Number:    item.Number,
+			URL:       questionURL(s.ID, item.Number),
+			Current:   item.Number == number,
+			Answered:  item.Answer != nil,
+			HasResult: s.Reveals(item.Number),
+		}
+		if link.HasResult {
+			link.WasCorrect = link.Answered && item.Answer.Correct
+		}
+		boxes.Links = append(boxes.Links, link)
+	}
+	return boxes
+}
+
+// canOpen reports whether there is anything to see at a question. There is not
+// if a practice was finished without answering it.
+func canOpen(s study.Session, number int) bool {
+	return s.CanAnswer(number) || s.Reveals(number)
+}
+
+// nextQuestion returns where to go after a question: in open practice to the
+// next one without an answer, otherwise simply to the next one.
+func nextQuestion(s study.Session, number int) (next int, ok bool) {
+	if s.Mode != study.ModeExam && !s.Finished() {
+		item, ok := s.NextOpen(number)
+		return item.Number, ok
+	}
+	for next := number + 1; next <= len(s.Items); next++ {
+		if canOpen(s, next) {
+			return next, true
+		}
+	}
+	return 0, false
 }
 
 type imageView struct {
@@ -69,7 +132,8 @@ func newQuestionView(s study.Session, item study.Item, q study.Question, v visit
 		Total:       len(s.Items),
 		Prompt:      template.HTML(q.PromptHTML),
 		AnswerURL:   questionURL(s.ID, item.Number),
-		NextURL:     sessionURL(s.ID),
+		SessionURL:  sessionURL(s.ID),
+		Boxes:       newQuestionBoxes(s, item.Number),
 	}
 	if q.Image != nil {
 		view.Image = &imageView{URL: imageURL(q.Image.Path), Alt: q.Image.Alt}
@@ -90,11 +154,8 @@ func newQuestionView(s study.Session, item study.Item, q study.Question, v visit
 			CorrectSoFar: s.Score().Correct,
 		}
 	}
-	if item.Number > 1 {
-		view.PreviousURL = questionURL(s.ID, item.Number-1)
-	}
-	if item.Number < len(s.Items) {
-		view.NextURL = questionURL(s.ID, item.Number+1)
+	if next, ok := nextQuestion(s, item.Number); ok {
+		view.NextURL = questionURL(s.ID, next)
 	}
 	if !s.Finished() {
 		view.FinishURL = finishURL(s.ID)
@@ -108,34 +169,16 @@ type examStatus struct {
 	SessionURL  string
 	FinishURL   string
 	SecondsLeft int
-	Answered    int
-	Total       int
-	Questions   []examQuestionLink
-}
-
-// examQuestionLink leads to a question of an open exam.
-type examQuestionLink struct {
-	Number   int
-	URL      string
-	Answered bool
 }
 
 func newExamStatus(s study.Session, v visitor, timeLeft time.Duration) examStatus {
-	status := examStatus{
+	return examStatus{
 		SubjectName: subjectName(s.Subject, v.Language),
 		SessionURL:  sessionURL(s.ID),
 		FinishURL:   finishURL(s.ID),
 		// Rounded up, so that the countdown never ends before the exam.
 		SecondsLeft: int(math.Ceil(timeLeft.Seconds())),
-		Answered:    s.Score().Answered,
-		Total:       len(s.Items),
 	}
-	for _, item := range s.Items {
-		status.Questions = append(status.Questions, examQuestionLink{
-			Number: item.Number, URL: questionURL(s.ID, item.Number), Answered: item.Answer != nil,
-		})
-	}
-	return status
 }
 
 // Clock formats the time left as minutes and seconds.
@@ -145,13 +188,26 @@ func (e examStatus) Clock() string {
 
 // examView is the overview of an open exam.
 type examView struct {
-	Exam examStatus
+	Exam  examStatus
+	Boxes questionBoxes
 }
 
 // examQuestionView is a question of an open exam.
 type examQuestionView struct {
 	questionView
-	Exam examStatus
+	PreviousURL string // empty at the first question
+	Exam        examStatus
+}
+
+func newExamQuestionView(s study.Session, item study.Item, q study.Question, v visitor, timeLeft time.Duration) examQuestionView {
+	view := examQuestionView{
+		questionView: newQuestionView(s, item, q, v),
+		Exam:         newExamStatus(s, v, timeLeft),
+	}
+	if item.Number > 1 {
+		view.PreviousURL = questionURL(s.ID, item.Number-1)
+	}
+	return view
 }
 
 // summaryView is the data of the page shown when a session is over.
@@ -163,14 +219,7 @@ type summaryView struct {
 	Percent     int
 	Correct     int
 	OutOf       int
-	Answers     []answerLink
-}
-
-// answerLink leads back to a question with its result.
-type answerLink struct {
-	Number  int
-	URL     string
-	Correct bool
+	Boxes       questionBoxes
 }
 
 func newSummaryView(s study.Session, v visitor) summaryView {
@@ -181,21 +230,13 @@ func newSummaryView(s study.Session, v visitor) summaryView {
 		Percent:     score.Percent(),
 		Correct:     score.Correct,
 		OutOf:       score.Answered,
+		Boxes:       newQuestionBoxes(s, 0),
 	}
 	if s.Mode == study.ModeExam {
 		view.IsExam = true
 		view.Passed = score.PassesExam()
 		view.Percent = score.ExamPercent()
 		view.OutOf = score.Total
-	}
-	for _, item := range s.Items {
-		if s.Reveals(item.Number) {
-			view.Answers = append(view.Answers, answerLink{
-				Number:  item.Number,
-				URL:     questionURL(s.ID, item.Number),
-				Correct: item.Answer != nil && item.Answer.Correct,
-			})
-		}
 	}
 	return view
 }

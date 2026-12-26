@@ -59,9 +59,9 @@ func (f studyFixture) correctAnswer(t *testing.T, questionID, at int64) study.An
 	return study.Answer{OptionID: optionID, Correct: true, At: time.Unix(at, 0), Duration: 7 * time.Second}
 }
 
-func (f studyFixture) saveAnswer(t *testing.T, sessionID int64, number int, a study.Answer, finished bool) {
+func (f studyFixture) saveAnswer(t *testing.T, sessionID int64, number int, a study.Answer) {
 	t.Helper()
-	if err := f.SaveAnswer(t.Context(), sessionID, number, a, finished); err != nil {
+	if err := f.SaveAnswer(t.Context(), sessionID, number, a); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -83,8 +83,11 @@ func TestStudySessionRoundTrip(t *testing.T) {
 	}
 
 	first, last := f.correctAnswer(t, f.questionIDs[0], 1010), f.correctAnswer(t, f.questionIDs[1], 1020)
-	f.saveAnswer(t, want.ID, 1, first, false)
-	f.saveAnswer(t, want.ID, 2, last, true)
+	f.saveAnswer(t, want.ID, 1, first)
+	f.saveAnswer(t, want.ID, 2, last)
+	if err := f.FinishSession(t.Context(), want.ID, last.At); err != nil {
+		t.Fatal(err)
+	}
 	want.Items[0].Answer, want.Items[1].Answer = &first, &last
 	want.FinishedAt = last.At
 	if got := f.load(t, want.ID); !reflect.DeepEqual(got, want) {
@@ -105,11 +108,11 @@ func TestFirstAnswerWins(t *testing.T) {
 	f := newStudyFixture(t)
 	session := f.createSession(t, f.userID, f.questionIDs[0])
 	answer := f.correctAnswer(t, f.questionIDs[0], 1010)
-	f.saveAnswer(t, session.ID, 1, answer, false)
+	f.saveAnswer(t, session.ID, 1, answer)
 
 	second := study.Answer{OptionID: answer.OptionID, At: time.Unix(1011, 0)}
-	if err := f.SaveAnswer(t.Context(), session.ID, 1, second, true); !errors.Is(err, study.ErrNotCurrent) {
-		t.Errorf("SaveAnswer() error = %v, want ErrNotCurrent", err)
+	if err := f.SaveAnswer(t.Context(), session.ID, 1, second); !errors.Is(err, study.ErrNotAnswerable) {
+		t.Errorf("SaveAnswer() error = %v, want ErrNotAnswerable", err)
 	}
 	got := f.load(t, session.ID)
 	if *got.Items[0].Answer != answer || got.Finished() {
@@ -121,13 +124,13 @@ func TestPracticeQuestionsPrefersUnseenThenOldest(t *testing.T) {
 	f := newStudyFixture(t)
 	recent, old, unseen := f.questionIDs[0], f.questionIDs[1], f.questionIDs[2]
 	session := f.createSession(t, f.userID, recent, old)
-	f.saveAnswer(t, session.ID, 1, f.correctAnswer(t, recent, 2000), false)
-	f.saveAnswer(t, session.ID, 2, f.correctAnswer(t, old, 1500), true)
+	f.saveAnswer(t, session.ID, 1, f.correctAnswer(t, recent, 2000))
+	f.saveAnswer(t, session.ID, 2, f.correctAnswer(t, old, 1500))
 
 	// Another user's answers must not matter.
 	other := createAccount(t, f.Store, "anna")
 	otherSession := f.createSession(t, other.ID, unseen)
-	f.saveAnswer(t, otherSession.ID, 1, f.correctAnswer(t, unseen, 3000), true)
+	f.saveAnswer(t, otherSession.ID, 1, f.correctAnswer(t, unseen, 3000))
 
 	for limit, want := range map[int][]int64{1: {unseen}, 10: {unseen, old, recent}} {
 		got, err := f.PracticeQuestions(t.Context(), f.userID, "meteorologia", limit)
@@ -183,8 +186,8 @@ func TestStudyQuestion(t *testing.T) {
 func TestImportKeepsStudyHistory(t *testing.T) {
 	f := newStudyFixture(t)
 	session := f.createSession(t, f.userID, f.questionIDs[0], f.questionIDs[1])
-	f.saveAnswer(t, session.ID, 1, f.correctAnswer(t, f.questionIDs[0], 1010), false)
-	f.saveAnswer(t, session.ID, 2, f.correctAnswer(t, f.questionIDs[1], 1020), true)
+	f.saveAnswer(t, session.ID, 1, f.correctAnswer(t, f.questionIDs[0], 1010))
+	f.saveAnswer(t, session.ID, 2, f.correctAnswer(t, f.questionIDs[1], 1020))
 
 	edited := testQuestion("met-001", "Modificata?")
 	edited.Options[0].Correct, edited.Options[1].Correct = false, true

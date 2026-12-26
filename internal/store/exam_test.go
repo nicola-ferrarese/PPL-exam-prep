@@ -116,21 +116,21 @@ func TestMistakesFollowTheLatestAnswer(t *testing.T) {
 	f.wantMistakes(t, "before studying")
 
 	session := f.createSession(t, f.userID, first, second)
-	f.saveAnswer(t, session.ID, 1, wrongAnswer(1010), false)
-	f.saveAnswer(t, session.ID, 2, wrongAnswer(1005), true)
+	f.saveAnswer(t, session.ID, 1, wrongAnswer(1010))
+	f.saveAnswer(t, session.ID, 2, wrongAnswer(1005))
 	f.wantMistakes(t, "two wrong answers, oldest first", second, first)
 
 	review := f.createSession(t, f.userID, first)
-	f.saveAnswer(t, review.ID, 1, f.correctAnswer(t, first, 1020), true)
+	f.saveAnswer(t, review.ID, 1, f.correctAnswer(t, first, 1020))
 	f.wantMistakes(t, "one corrected", second)
 
 	again := f.createSession(t, f.userID, first)
-	f.saveAnswer(t, again.ID, 1, wrongAnswer(1020), true) // within the same second
+	f.saveAnswer(t, again.ID, 1, wrongAnswer(1020)) // within the same second
 	f.wantMistakes(t, "wrong again", second, first)
 
 	other := createAccount(t, f.Store, "anna")
 	otherSession := f.createSession(t, other.ID, second)
-	f.saveAnswer(t, otherSession.ID, 1, f.correctAnswer(t, second, 1030), true)
+	f.saveAnswer(t, otherSession.ID, 1, f.correctAnswer(t, second, 1030))
 	f.wantMistakes(t, "another user's answer", second, first)
 
 	replaceBank(t, f.Store, testBank(testQuestion("met-001", "Uno?")))

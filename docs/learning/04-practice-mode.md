@@ -5,7 +5,7 @@ Follow one click on an option:
 
 ```
 web/practice.go      answerQuestion: reads the form, picks the response
-study/service.go     Answer: is this the current question? correct? how long?
+study/service.go     Answer: may this question be answered? correct? how long?
 store/study.go       SaveAnswer: one UPDATE, first answer wins
                      ... then a redirect to the same question, now with a result
 web/practice.go      showQuestion -> newQuestionView
@@ -16,7 +16,7 @@ Read `study/session.go` first. It has the types and no dependencies.
 
 ## Rules in one place
 
-`internal/study` decides everything that matters: answers in order, no changes,
+`internal/study` decides everything that matters: one answer per question,
 sessions that end after 30 idle minutes. The handlers only translate between
 HTTP and these rules, and the store only saves. That is why
 `study/service_test.go` can test the rules without a database or a browser.
@@ -67,12 +67,6 @@ use that: they need no browser.
 
 One detail: `hx-swap-oob` also updates the address stored in the language
 switch, which is outside `<main>`.
-
-## Small interfaces, again
-
-`finishSession` must run both inside a transaction and on its own. `*sql.Tx` and
-`*sql.DB` share the method `ExecContext`, so an interface with just that method
-(`execer`) accepts either.
 
 ## Try it
 

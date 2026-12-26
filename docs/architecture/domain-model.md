@@ -91,7 +91,7 @@ classDiagram
         +FinishedAt Time
         +CanAnswer(number) bool
         +Reveals(number) bool
-        +Current() Item
+        +NextOpen(number) Item
         +Score() Score
     }
     class Mode {

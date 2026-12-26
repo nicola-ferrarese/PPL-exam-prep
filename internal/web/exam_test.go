@@ -60,6 +60,7 @@ func TestOpenExamGivesNoClues(t *testing.T) {
 	for _, path := range []string{exam, exam + "/questions/1", exam + "/questions/2", exam + "/questions/3"} {
 		wantNoClues(t, b.get(path).body)
 	}
+	b.get(exam+"/questions/3").wantBoxes(t, "1answered 2answered [3]")
 	for _, path := range []string{"/questions/1", "/questions/2"} {
 		if got := strings.Count(b.get(exam+path).body, `aria-pressed="true">`); got != 2 { // the option and the language
 			t.Errorf("%s: %d pressed buttons, want the chosen option to be marked", path, got)

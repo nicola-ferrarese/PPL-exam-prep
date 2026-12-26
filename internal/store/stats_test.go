@@ -29,12 +29,12 @@ func TestSubjectFigures(t *testing.T) {
 	f.createSession(t, f.userID, first) // without answers, it does not count
 	for range 2 {
 		session := f.createSession(t, f.userID, first, second)
-		f.saveAnswer(t, session.ID, 1, f.correctAnswer(t, first, 1010), false) // 7 seconds
-		f.saveAnswer(t, session.ID, 2, wrongAnswer(1020), true)                // 0 seconds
+		f.saveAnswer(t, session.ID, 1, f.correctAnswer(t, first, 1010)) // 7 seconds
+		f.saveAnswer(t, session.ID, 2, wrongAnswer(1020))               // 0 seconds
 	}
 	other := createAccount(t, f.Store, "anna")
 	otherSession := f.createSession(t, other.ID, first)
-	f.saveAnswer(t, otherSession.ID, 1, f.correctAnswer(t, first, 1010), true)
+	f.saveAnswer(t, otherSession.ID, 1, f.correctAnswer(t, first, 1010))
 
 	want := stats.Figures{Bank: 3, Seen: 2, Answered: 4, Correct: 2, Sessions: 2, StudyTime: 14 * time.Second}
 	f.wantFigures(t, "after two sessions", want)
@@ -84,8 +84,8 @@ func TestOpenExamIsNotCounted(t *testing.T) {
 func TestAnswersSince(t *testing.T) {
 	f := newStudyFixture(t)
 	session := f.createSession(t, f.userID, f.questionIDs[0], f.questionIDs[1])
-	f.saveAnswer(t, session.ID, 1, f.correctAnswer(t, f.questionIDs[0], 1010), false)
-	f.saveAnswer(t, session.ID, 2, wrongAnswer(1020), true)
+	f.saveAnswer(t, session.ID, 1, f.correctAnswer(t, f.questionIDs[0], 1010))
+	f.saveAnswer(t, session.ID, 2, wrongAnswer(1020))
 
 	got, err := f.AnswersSince(t.Context(), f.userID, time.Unix(1011, 0))
 	if want := []stats.AnswerResult{{At: time.Unix(1020, 0)}}; err != nil || !slices.Equal(got, want) {

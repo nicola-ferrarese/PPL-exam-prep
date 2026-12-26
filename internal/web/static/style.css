@@ -117,6 +117,7 @@ button, .button {
 .progress { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .progress p { margin: 0; }
 .progress > :first-child { margin-right: auto; }
+.progress > .hint { white-space: nowrap; }
 
 .prompt { font-size: 1.1rem; }
 .prose > :first-child { margin-top: 0; }
@@ -145,15 +146,48 @@ button.option:hover { border-color: var(--accent); }
 
 .score { margin: 0; font-size: 3rem; font-weight: 700; line-height: 1.1; }
 .score + .hint { margin-bottom: 1.5rem; }
-.answers { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-.answers a {
+
+/* Numbered links to the questions of a session */
+.boxes {
+  --size: 2.75rem; /* large enough for a finger */
   display: grid;
-  place-items: center;
-  min-width: 3.25rem;
-  min-height: 2.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size), 1fr));
+  gap: .4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.boxes a {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: var(--size);
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--line);
   border-radius: .4rem;
   text-decoration: none;
   font-weight: 600;
+  line-height: 1;
+}
+.boxes small { font-size: .7rem; }
+.boxes .correct { background: var(--success-surface); color: var(--success); }
+.boxes .wrong { background: var(--error-surface); color: var(--error); }
+.boxes .answered { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) { .boxes { --size: 2.25rem; } } /* a mouse is more precise */
+.boxes a:hover { border-color: var(--accent); }
+.boxes [aria-current] { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+question-panel { display: block; margin-bottom: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: .6rem; }
+question-panel summary { padding: .6rem 1rem; font-weight: 600; }
+question-panel summary .hint { margin-left: .5rem; font-weight: 400; }
+question-panel nav { max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; padding: .4rem 1rem 1rem; }
+
+/* On a phone, the panel is a bar that stays at the top of the screen. */
+@media (max-width: 39.99rem) {
+  question-panel { position: sticky; top: 0; z-index: 1; margin: -1.5rem -1rem 1rem; border-width: 0 0 1px; border-radius: 0; }
+  question-panel nav { max-height: 60vh; }
+  .verdict { scroll-margin-top: 4rem; }
 }
 .reading > .button + .hint { margin-top: 1.25rem; }
 
@@ -164,13 +198,10 @@ exam-timer { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular
 exam-timer.urgent { color: var(--error); }
 .option[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 600; }
 .option[aria-pressed="true"]::after { content: "●"; margin-left: auto; color: var(--accent); }
-.answers a:not(.correct, .wrong) { border: 1px solid var(--line); background: var(--surface); color: inherit; }
-.answers a.answered:not(.correct, .wrong) { background: var(--accent); color: var(--on-accent); }
 .pager { display: flex; gap: .75rem; margin-bottom: 1.25rem; }
 .pager .button { flex: 1; }
 .pager .primary { margin-top: 0; }
 .wide { width: 100%; }
-nav + .hint { margin-top: 1rem; }
 
 /* Sections */
 .sections { display: flex; gap: 1.25rem; padding: 0 1rem; background: var(--surface); border-bottom: 1px solid var(--line); overflow-x: auto; }

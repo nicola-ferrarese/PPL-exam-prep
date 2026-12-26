@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -101,10 +102,71 @@ func TestInvalidOptionShowsTheQuestionAgain(t *testing.T) {
 	}
 }
 
-func TestQuestionsCannotBeSkipped(t *testing.T) {
+// boxes returns the classes and numbers of the question boxes on a page.
+func (p page) boxes() string {
+	box := regexp.MustCompile(`<li><a class="(\w*)" href="[^"]+"( aria-current="true")?[^>]*>(\d+)`)
+	var found []string
+	for _, match := range box.FindAllStringSubmatch(p.body, -1) {
+		text := match[3] + match[1]
+		if match[2] != "" {
+			text = "[" + text + "]"
+		}
+		found = append(found, text)
+	}
+	return strings.Join(found, " ")
+}
+
+func (p page) wantBoxes(t *testing.T, want string) {
+	t.Helper()
+	if got := p.boxes(); got != want {
+		t.Errorf("boxes = %q, want %q", got, want)
+	}
+}
+
+func TestQuestionsInAnyOrder(t *testing.T) {
 	b := openBrowser(t, newTestApp(t))
 	session := b.startPractice()
-	b.get(session+"/questions/3").wantRedirect(t, session)
+	first, second, third := session+"/questions/1", session+"/questions/2", session+"/questions/3"
+	b.get(first).wantBoxes(t, "[1] 2 3")
+	b.get(first).wantPage(t, http.StatusOK, `href="`+second+`">Salta la domanda`)
+
+	b.answer(third, "Giusta").wantRedirect(t, third)
+	b.get(third).wantBoxes(t, "1 2 [3correct]")
+	b.get(third).wantPage(t, http.StatusOK, `href="`+first+`">Prossima domanda`)
+
+	b.answer(second, "Errata").wantRedirect(t, second)
+	p := b.get(first)
+	p.wantBoxes(t, "[1] 2wrong 3correct")
+	if strings.Contains(p.body, "Salta la domanda") {
+		t.Error("the last open question can be skipped")
+	}
+
+	b.post(session+"/finish", nil).wantRedirect(t, session)
+	b.get(session).wantBoxes(t, "2wrong 3correct") // question 1 has nothing to show
+	b.get(second).wantBoxes(t, "[2wrong] 3correct")
+}
+
+func TestPracticeLengths(t *testing.T) {
+	b := openBrowser(t, newTestApp(t))
+	b.login()
+	p := b.get("/subjects/meteorologia")
+	p.wantPage(t, http.StatusOK, `<option value="1000">Tutte (3)</option>`)
+	if strings.Contains(p.body, "<option>10</option>") {
+		t.Error("offers more questions than there are")
+	}
+	all := b.post("/practice", url.Values{"subject": {"meteorologia"}, "count": {"1000"}}).location
+	b.get(all+"/questions/1").wantBoxes(t, "[1] 2 3")
+	two := b.post("/practice", url.Values{"subject": {"meteorologia"}, "count": {"2"}}).location
+	b.get(two+"/questions/1").wantBoxes(t, "[1] 2")
+
+	if got := lengthsBelow(21); !slices.Equal(got, []int{10, 20}) {
+		t.Errorf("lengthsBelow(21) = %v, want 10 and 20", got)
+	}
+}
+
+func TestUnknownQuestions(t *testing.T) {
+	b := openBrowser(t, newTestApp(t))
+	session := b.startPractice()
 	b.get(session+"/questions/4").wantPage(t, http.StatusNotFound, "")
 	b.get(session+"/questions/x").wantPage(t, http.StatusNotFound, "")
 }
@@ -148,7 +210,7 @@ func TestStartPracticeRejectsBadForms(t *testing.T) {
 	for _, form := range []url.Values{
 		{"subject": {"meteorologia"}},
 		{"subject": {"meteorologia"}, "count": {"many"}},
-		{"subject": {"meteorologia"}, "count": {"1000"}},
+		{"subject": {"meteorologia"}, "count": {"1001"}},
 		{"subject": {"cucina"}, "count": {"10"}},
 	} {
 		if got := b.post("/practice", form).status; got != http.StatusBadRequest {

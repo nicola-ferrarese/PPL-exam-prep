@@ -4,8 +4,8 @@
 <article class="reading" hx-boost="true" hx-target="#main">
   <header class="progress">{{template "exam-status" .}}</header>
   <section class="card">
-    <h2>{{.T "exam.answered_count" .Data.Exam.Answered .Data.Exam.Total}}</h2>
-    {{template "exam-questions" .}}
+    <h2>{{.T "boxes.answered_count" .Data.Boxes.Answered .Data.Boxes.Total}}</h2>
+    {{template "question-boxes" .}}
   </section>
   <section class="card">
     <p>{{.T "exam.hand_in_hint"}}</p>

@@ -15,6 +15,7 @@
       {{- range .Data.PracticeLengths}}
       <option>{{.}}</option>
       {{- end}}
+      <option value="{{.Data.AllQuestions}}">{{.T "practice.all" .Data.QuestionCount}}</option>
     </select>
     <button class="primary">{{.T "practice.start"}}</button>
   </form>

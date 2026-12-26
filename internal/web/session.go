@@ -12,7 +12,8 @@ import (
 // decided by study.Session, never here.
 
 // showSession shows the result of a finished session. An open exam gets an
-// overview, and open practice leads to the current question.
+// overview, and open practice leads to a question
+// without an answer.
 func (a *app) showSession(w http.ResponseWriter, r *http.Request) {
 	session, ok := a.requestedSession(w, r)
 	if !ok {
@@ -24,11 +25,14 @@ func (a *app) showSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if session.Mode == study.ModeExam {
-		a.render(w, r, http.StatusOK, examPage, examView{Exam: newExamStatus(session, v, a.Study.TimeLeft(session))})
+		a.render(w, r, http.StatusOK, examPage, examView{
+			Exam:  newExamStatus(session, v, a.Study.TimeLeft(session)),
+			Boxes: newQuestionBoxes(session, 0),
+		})
 		return
 	}
-	current, _ := session.Current() // open practice always has one
-	http.Redirect(w, r, questionURL(session.ID, current.Number), http.StatusSeeOther)
+	next, _ := session.NextOpen(0) // open practice always has one
+	http.Redirect(w, r, questionURL(session.ID, next.Number), http.StatusSeeOther)
 }
 
 // showQuestion shows a question to answer, or one with its result.
@@ -42,7 +46,7 @@ func (a *app) showQuestion(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !session.CanAnswer(item.Number) && !session.Reveals(item.Number) {
+	if !canOpen(session, item.Number) {
 		http.Redirect(w, r, sessionURL(session.ID), http.StatusSeeOther)
 		return
 	}
@@ -54,10 +58,7 @@ func (a *app) showQuestion(w http.ResponseWriter, r *http.Request) {
 
 	v := visitorFrom(r)
 	if session.Mode == study.ModeExam && !session.Finished() {
-		view := examQuestionView{
-			questionView: newQuestionView(session, item, q, v),
-			Exam:         newExamStatus(session, v, a.Study.TimeLeft(session)),
-		}
+		view := newExamQuestionView(session, item, q, v, a.Study.TimeLeft(session))
 		a.render(w, r, http.StatusOK, examQuestionPage, view)
 		return
 	}
@@ -77,7 +78,7 @@ func (a *app) answerQuestion(w http.ResponseWriter, r *http.Request) {
 	case err == nil,
 		// These come from double clicks and old tabs. The question page
 		// shows the actual state, which is the best answer.
-		errors.Is(err, study.ErrNotCurrent),
+		errors.Is(err, study.ErrNotAnswerable),
 		errors.Is(err, study.ErrUnknownOption):
 		http.Redirect(w, r, questionURL(sessionID, number), http.StatusSeeOther)
 	default:

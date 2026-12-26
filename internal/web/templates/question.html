@@ -3,7 +3,9 @@
 {{/* hx-boost turns the links and forms inside into HTMX requests that replace
      the content of <main>. */}}
 {{define "content"}}
-<article class="reading" hx-boost="true" hx-target="#main">
+<div hx-boost="true" hx-target="#main">
+{{template "question-panel" .}}
+<article class="reading">
   <header class="progress">
     <div>
       <p class="hint">{{.Data.SubjectName}}</p>
@@ -56,9 +58,14 @@
     <div class="prose" lang="it">{{.}}</div>
   </section>
   {{end}}
-  <a class="button primary" href="{{$.Data.NextURL}}">
-    {{- if eq $.Data.Number $.Data.Total}}{{$.T "practice.show_summary"}}{{else}}{{$.T "practice.next"}}{{end -}}
-  </a>
+  {{if $.Data.NextURL}}
+  <a class="button primary" href="{{$.Data.NextURL}}">{{$.T "practice.next"}}</a>
+  {{else}}
+  <a class="button primary" href="{{$.Data.SessionURL}}">{{$.T "practice.show_summary"}}</a>
+  {{end}}
+  {{else}}
+  {{with $.Data.NextURL}}<a class="button" href="{{.}}">{{$.T "practice.skip"}}</a>{{end}}
   {{end}}
 </article>
+</div>
 {{end}}

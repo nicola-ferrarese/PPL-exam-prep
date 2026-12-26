@@ -67,17 +67,15 @@ func (s Session) Item(number int) (Item, bool) {
 	return s.Items[number-1], true
 }
 
-// CanAnswer reports whether the user may answer a question now. An exam allows
-// any question at any time; the other modes go through them in order.
+// CanAnswer reports whether the user may answer a question now. The order is
+// up to the user. Only an exam allows changing an answer, as the other modes
+// have already shown the correct one.
 func (s Session) CanAnswer(number int) bool {
-	if _, exists := s.Item(number); !exists || s.Finished() {
+	item, exists := s.Item(number)
+	if !exists || s.Finished() {
 		return false
 	}
-	if s.Mode == ModeExam {
-		return true
-	}
-	current, ok := s.Current()
-	return ok && current.Number == number
+	return s.Mode == ModeExam || item.Answer == nil
 }
 
 // Reveals reports whether the user may see the correct answer to a question.
@@ -93,11 +91,13 @@ func (s Session) Reveals(number int) bool {
 	return item.Answer != nil
 }
 
-// Current returns the first question without an answer. There is none once
-// everything is answered.
-func (s Session) Current() (Item, bool) {
-	for _, item := range s.Items {
-		if item.Answer == nil {
+// NextOpen returns the first question without an answer after the given number.
+// It continues from the start, so skipped questions come up again, and never
+// returns the given question itself. Number 0 searches from the start.
+func (s Session) NextOpen(number int) (Item, bool) {
+	for i := range s.Items {
+		item := s.Items[(number+i)%len(s.Items)]
+		if item.Answer == nil && item.Number != number {
 			return item, true
 		}
 	}
@@ -131,13 +131,15 @@ func (s Session) lastActivity() time.Time {
 }
 
 // automaticEnd returns when the session ended without the user's doing: at the
-// deadline of an exam, or with the last activity of an abandoned practice.
+// deadline of an exam, or with the last activity of a practice that is
+// completely answered or abandoned.
 func (s Session) automaticEnd(now time.Time) (end time.Time, ended bool) {
 	if s.Mode == ModeExam {
 		return s.Deadline, !now.Before(s.Deadline)
 	}
 	last := s.lastActivity()
-	return last, now.Sub(last) > idleLimit
+	completed := s.Score().Answered == len(s.Items)
+	return last, completed || now.Sub(last) > idleLimit
 }
 
 // Score is the result of a session.

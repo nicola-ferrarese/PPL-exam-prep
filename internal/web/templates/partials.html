@@ -15,13 +15,25 @@
   <exam-timer role="timer" seconds="{{.Data.Exam.SecondsLeft}}" href="{{.Data.Exam.SessionURL}}">{{.Data.Exam.Clock}}</exam-timer></p>
 {{end}}
 
-{{define "exam-questions"}}
-<nav aria-label="{{.T "exam.questions"}}">
-  <ol class="answers">
-    {{- range .Data.Exam.Questions}}
-    <li><a class="{{if .Answered}}answered{{end}}" href="{{.URL}}"
-      aria-label="{{.Number}}: {{if .Answered}}{{$.T "exam.answered"}}{{else}}{{$.T "exam.not_answered"}}{{end}}">{{.Number}}</a></li>
-    {{- end}}
-  </ol>
-</nav>
+{{/* The numbered boxes of a session. */}}
+{{define "question-boxes"}}
+<ol class="boxes">
+  {{- range .Data.Boxes.Links}}
+  <li><a class="{{if .HasResult}}{{if .WasCorrect}}correct{{else}}wrong{{end}}{{else if .Answered}}answered{{end}}" href="{{.URL}}"
+    {{- if .Current}} aria-current="true"{{end}}
+    aria-label="{{$.T "boxes.question" .Number}}: {{if not .Answered}}{{$.T "boxes.open"}}{{else if not .HasResult}}{{$.T "boxes.answered"}}{{else if .WasCorrect}}{{$.T "practice.correct"}}{{else}}{{$.T "practice.wrong"}}{{end}}">
+    {{- .Number}}{{if .HasResult}}<small>{{if .WasCorrect}}✓{{else}}✗{{end}}</small>{{end}}</a></li>
+  {{- end}}
+</ol>
+{{end}}
+
+{{/* The boxes above a question. The user can hide them; question-panel.js
+     decides whether they start open. */}}
+{{define "question-panel"}}
+<question-panel>
+  <details>
+    <summary>{{.T "boxes.title"}} <span class="hint">{{.T "boxes.answered_count" .Data.Boxes.Answered .Data.Boxes.Total}}</span></summary>
+    <nav aria-label="{{.T "boxes.title"}}">{{template "question-boxes" .}}</nav>
+  </details>
+</question-panel>
 {{end}}

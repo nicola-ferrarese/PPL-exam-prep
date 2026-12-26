@@ -1,7 +1,9 @@
 {{define "title"}}{{.T "practice.progress" .Data.Number .Data.Total}}{{end}}
 
 {{define "content"}}
-<article class="reading" hx-boost="true" hx-target="#main">
+<div hx-boost="true" hx-target="#main">
+{{template "question-panel" .}}
+<article class="reading">
   <header class="progress">{{template "exam-status" .}}</header>
 
   <section class="card" lang="it">
@@ -15,11 +17,14 @@
 
   <div class="pager">
     {{with .Data.PreviousURL}}<a class="button" href="{{.}}">← {{$.T "exam.previous"}}</a>{{end}}
-    <a class="button primary" href="{{.Data.NextURL}}">
-      {{- if eq .Data.Number .Data.Total}}{{.T "exam.overview"}}{{else}}{{.T "exam.next"}}{{end}} →</a>
+    {{if .Data.NextURL}}
+    <a class="button primary" href="{{.Data.NextURL}}">{{.T "exam.next"}} →</a>
+    {{else}}
+    <a class="button primary" href="{{.Data.SessionURL}}">{{.T "exam.overview"}} →</a>
+    {{end}}
   </div>
 
-  {{template "exam-questions" .}}
   <p class="hint"><a href="{{.Data.Exam.SessionURL}}">{{.T "exam.to_hand_in"}}</a></p>
 </article>
+</div>
 {{end}}

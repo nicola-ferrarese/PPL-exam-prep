@@ -11,15 +11,20 @@ stateDiagram-v2
     state "Waiting for an answer" as waiting
     state "Showing the result" as result
     [*] --> waiting : start
+    waiting --> waiting : skip, or jump to another question
     waiting --> result : answer
-    result --> waiting : next question
+    result --> waiting : next question, or jump
     result --> Finished : last question answered
     waiting --> Finished : finish early
     waiting --> Finished : 30 minutes without activity
     Finished --> [*]
 ```
 
-Questions are answered in order, and an answer is final. A session that you walked away
+The boxes above the question lead to any other question, in any order. "Next" goes to the next
+one without an answer and starts over at the end, so skipped questions come up again. An
+answer is final, because the page has shown the correct one.
+
+A session that you walked away
 from ends with your last answer, so the break does not count as study time.
 
 "Showing the result" is a page, not a stored state: the database only knows which
