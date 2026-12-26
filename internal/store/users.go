@@ -45,6 +45,68 @@ func (s *Store) SetUserLanguage(ctx context.Context, userID int64, language i18n
 	return err
 }
 
+// Users implements auth.Repository.
+func (s *Store) Users(ctx context.Context) ([]auth.UserDetails, error) {
+	const query = `
+		SELECT id, username, role, language, created_at, disabled_at IS NOT NULL
+		FROM users
+		ORDER BY username`
+	rows, err := s.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []auth.UserDetails
+	for rows.Next() {
+		var u auth.UserDetails
+		var createdAt int64
+		if err := rows.Scan(&u.ID, &u.Username, &u.Role, &u.Language, &createdAt, &u.Disabled); err != nil {
+			return nil, err
+		}
+		u.CreatedAt = time.Unix(createdAt, 0)
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
+
+// SetUserDisabled implements auth.Repository.
+func (s *Store) SetUserDisabled(ctx context.Context, userID int64, disabled bool) error {
+	return s.updateUserAndLogOut(ctx, userID,
+		`UPDATE users SET disabled_at = CASE WHEN ? THEN unixepoch() END WHERE id = ?`, disabled)
+}
+
+// SetPasswordHash implements auth.Repository.
+func (s *Store) SetPasswordHash(ctx context.Context, userID int64, hash []byte) error {
+	return s.updateUserAndLogOut(ctx, userID, `UPDATE users SET password_hash = ? WHERE id = ?`, hash)
+}
+
+// updateUserAndLogOut runs an update with the parameters value and user ID,
+// and ends all sessions of that user.
+func (s *Store) updateUserAndLogOut(ctx context.Context, userID int64, update string, value any) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	result, err := tx.ExecContext(ctx, update, value, userID)
+	if err != nil {
+		return err
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return auth.ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM login_sessions WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // CreateLoginSession implements auth.Repository.
 func (s *Store) CreateLoginSession(ctx context.Context, session auth.LoginSession) error {
 	const insert = `INSERT INTO login_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)`

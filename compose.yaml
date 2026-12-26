@@ -11,6 +11,7 @@ services:
     image: pplexam
     user: "${APP_UID:-1000}:${APP_GID:-1000}" # owner of ./data
     environment:
+      TZ: ${TZ:-Europe/Rome} # decides when a day starts in the statistics
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
       # There is no HTTPS here, so cookies must be allowed over plain HTTP.

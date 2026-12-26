@@ -43,6 +43,14 @@ type Repository interface {
 	AccountByUsername(ctx context.Context, username string) (Account, error)
 	SetUserLanguage(ctx context.Context, userID int64, language i18n.Language) error
 
+	// Users returns all accounts by username, including disabled ones.
+	Users(ctx context.Context) ([]UserDetails, error)
+
+	// SetUserDisabled and SetPasswordHash also end the user's sessions. They
+	// return ErrNotFound for an unknown user.
+	SetUserDisabled(ctx context.Context, userID int64, disabled bool) error
+	SetPasswordHash(ctx context.Context, userID int64, hash []byte) error
+
 	CreateLoginSession(ctx context.Context, session LoginSession) error
 	UserBySession(ctx context.Context, tokenHash string, now time.Time) (User, error)
 	DeleteLoginSession(ctx context.Context, tokenHash string) error
@@ -73,19 +81,50 @@ func (s *Service) Register(ctx context.Context, r Registration) (User, error) {
 	if !validUsername.MatchString(user.Username) {
 		return User{}, ErrInvalidUsername
 	}
-	if err := validatePassword(r.Password); err != nil {
-		return User{}, err
-	}
-
-	hash, err := bcrypt.GenerateFromPassword([]byte(r.Password), s.passwordCost)
+	hash, err := s.hashNewPassword(r.Password)
 	if err != nil {
-		return User{}, fmt.Errorf("hash password: %w", err)
+		return User{}, err
 	}
 	user.ID, err = s.repo.CreateAccount(ctx, Account{User: user, PasswordHash: hash})
 	if err != nil {
 		return User{}, fmt.Errorf("create account: %w", err)
 	}
 	return user, nil
+}
+
+// hashNewPassword checks a password that somebody wants to use from now on.
+func (s *Service) hashNewPassword(password string) ([]byte, error) {
+	if err := validatePassword(password); err != nil {
+		return nil, err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), s.passwordCost)
+	if err != nil {
+		return nil, fmt.Errorf("hash password: %w", err)
+	}
+	return hash, nil
+}
+
+// Users returns all accounts, including disabled ones.
+func (s *Service) Users(ctx context.Context) ([]UserDetails, error) {
+	return s.repo.Users(ctx)
+}
+
+// SetDisabled locks an account out or lets it in again. Admins cannot disable
+// themselves, so there is always one left.
+func (s *Service) SetDisabled(ctx context.Context, admin User, userID int64, disabled bool) error {
+	if disabled && userID == admin.ID {
+		return ErrOwnAccount
+	}
+	return s.repo.SetUserDisabled(ctx, userID, disabled)
+}
+
+// ResetPassword gives a user a new password and logs them out everywhere.
+func (s *Service) ResetPassword(ctx context.Context, userID int64, password string) error {
+	hash, err := s.hashNewPassword(password)
+	if err != nil {
+		return err
+	}
+	return s.repo.SetPasswordHash(ctx, userID, hash)
 }
 
 // Session is what a browser needs to stay logged in.

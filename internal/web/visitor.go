@@ -87,6 +87,17 @@ func requireLogin(next http.Handler) http.Handler {
 	})
 }
 
+// requireAdmin refuses everybody else. It must run after requireLogin.
+func requireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !visitorFrom(r).User.IsAdmin() {
+			http.Error(w, "only for admins", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // loginURL returns the login page, which leads back to the requested page.
 func loginURL(r *http.Request) string {
 	if r.Method != http.MethodGet || r.URL.Path == "/" {

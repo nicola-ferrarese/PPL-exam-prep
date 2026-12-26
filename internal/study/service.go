@@ -68,6 +68,9 @@ type Repository interface {
 
 	FinishSession(ctx context.Context, sessionID int64, at time.Time) error
 
+	// CloseExpiredExams finishes the user's open exams past their deadline.
+	CloseExpiredExams(ctx context.Context, userID int64, now time.Time) error
+
 	// Question also finds archived questions, as old sessions show them.
 	Question(ctx context.Context, questionID int64) (Question, error)
 }
@@ -99,6 +102,10 @@ func (s *Service) StartPractice(ctx context.Context, userID int64, subjectSlug s
 // Mistakes returns the questions of a subject the user should review, up to
 // the maximum length of a session.
 func (s *Service) Mistakes(ctx context.Context, userID int64, subjectSlug string) ([]int64, error) {
+	// The mistakes of a forgotten exam count as soon as its time is up.
+	if err := s.repo.CloseExpiredExams(ctx, userID, s.now()); err != nil {
+		return nil, fmt.Errorf("close expired exams: %w", err)
+	}
 	questionIDs, err := s.repo.MistakeQuestions(ctx, userID, subjectSlug, MaxPracticeQuestions)
 	if err != nil {
 		return nil, fmt.Errorf("find mistakes: %w", err)

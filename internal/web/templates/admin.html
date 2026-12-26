@@ -1,0 +1,72 @@
+{{define "title"}}{{.T "admin.title"}}{{end}}
+
+{{define "content"}}
+<h1>{{.T "admin.title"}}</h1>
+{{with .Data.NoticeKey}}<p class="verdict correct" role="status">✓ {{$.T .}}</p>{{end}}
+{{with .Data.ErrorKey}}<p class="error" role="alert">{{$.T .}}</p>{{end}}
+
+<section class="card block">
+  <h2>{{.T "admin.import_title"}}</h2>
+  <p>{{.T "admin.import_intro"}}</p>
+  <form method="post" action="/admin/import">
+    <button class="primary">{{.T "admin.import"}}</button>
+  </form>
+  {{if .Data.Imports}}
+  <h3>{{.T "admin.import_history"}}</h3>
+  <ul class="records">
+    {{- range .Data.Imports}}
+    <li>
+      <strong>{{.At.Format "02/01/2006 15:04"}}</strong>
+      · {{if .Username}}{{.Username}}{{else}}{{$.T "admin.command_line"}}{{end}}
+      · {{if .Error}}✗ {{$.T "admin.import_failed"}}{{else}}✓ {{$.T "admin.import_worked"}}{{end}}
+      {{if .Error}}
+      <pre>{{.Error}}</pre>
+      {{else}}
+      <p class="hint">{{with .Changes}}{{$.T "admin.changes" .Added .Updated .Restored .Archived .Unchanged}}{{end}}</p>
+      {{end}}
+    </li>
+    {{- end}}
+  </ul>
+  {{end}}
+</section>
+
+<section class="card block">
+  <h2>{{.T "admin.users"}}</h2>
+  <ul class="records">
+    {{- range .Data.Users}}
+    <li>
+      <strong>{{.Username}}</strong>
+      · {{if .IsAdmin}}{{$.T "admin.role_admin"}}{{else}}{{$.T "admin.role_user"}}{{end}}
+      {{- if .Disabled}} · {{$.T "admin.disabled"}}{{end}}
+      <p class="hint">{{$.T "admin.created_at" (.CreatedAt.Format "02/01/2006")}}</p>
+      <details>
+        <summary>{{$.T "admin.manage"}}</summary>
+        <form class="inline" method="post" action="/admin/users/{{.ID}}/password">
+          <label for="password-{{.ID}}">{{$.T "admin.new_password"}}</label>
+          <input id="password-{{.ID}}" name="password" type="password" autocomplete="new-password" minlength="10" required>
+          <button>{{$.T "admin.reset_password"}}</button>
+        </form>
+        {{if not .IsSelf}}
+        <form method="post" action="/admin/users/{{.ID}}/{{if .Disabled}}enable{{else}}disable{{end}}">
+          <button>{{if .Disabled}}{{$.T "admin.enable"}}{{else}}{{$.T "admin.disable"}}{{end}}</button>
+        </form>
+        {{end}}
+        <p class="hint">{{$.T "admin.logout_hint"}}</p>
+      </details>
+    </li>
+    {{- end}}
+  </ul>
+
+  <h3>{{.T "admin.new_user"}}</h3>
+  <form class="stack narrow-form" method="post" action="/admin/users">
+    <label for="username">{{.T "form.username"}}</label>
+    <input id="username" name="username" value="{{.Data.Username}}" autocomplete="off" autocapitalize="none" aria-describedby="username-hint" minlength="3" maxlength="32" required>
+    <p class="hint" id="username-hint">{{.T "signup.username_hint"}}</p>
+    <label for="password">{{.T "form.password"}}</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-hint" minlength="10" required>
+    <p class="hint" id="password-hint">{{.T "signup.password_hint"}}</p>
+    <label class="check"><input type="checkbox" name="admin" value="yes"> {{.T "admin.make_admin"}}</label>
+    <button class="primary">{{.T "admin.create_user"}}</button>
+  </form>
+</section>
+{{end}}

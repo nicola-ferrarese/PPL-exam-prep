@@ -17,6 +17,7 @@ import (
 type memoryRepository struct {
 	accounts map[string]Account // by username
 	sessions map[string]LoginSession
+	disabled map[int64]bool // the last call of SetUserDisabled
 }
 
 func newMemoryRepository() *memoryRepository {
@@ -41,6 +42,24 @@ func (r *memoryRepository) AccountByUsername(_ context.Context, username string)
 }
 
 func (r *memoryRepository) SetUserLanguage(context.Context, int64, i18n.Language) error { return nil }
+
+func (r *memoryRepository) Users(context.Context) ([]UserDetails, error) { return nil, nil }
+
+func (r *memoryRepository) SetUserDisabled(_ context.Context, userID int64, disabled bool) error {
+	r.disabled = map[int64]bool{userID: disabled}
+	return nil
+}
+
+func (r *memoryRepository) SetPasswordHash(_ context.Context, userID int64, hash []byte) error {
+	for username, a := range r.accounts {
+		if a.ID == userID {
+			a.PasswordHash = hash
+			r.accounts[username] = a
+			return nil
+		}
+	}
+	return ErrNotFound
+}
 
 func (r *memoryRepository) CreateLoginSession(_ context.Context, s LoginSession) error {
 	r.sessions[s.TokenHash] = s
@@ -204,4 +223,33 @@ func TestSessionEnds(t *testing.T) {
 			t.Errorf("%d sessions stored, want expired ones deleted", len(f.repo.sessions))
 		}
 	})
+}
+
+func TestResetPassword(t *testing.T) {
+	f := newFixture(t)
+	user := f.register(t, "nico")
+	if err := f.ResetPassword(t.Context(), user.ID, "short"); !errors.Is(err, ErrInvalidPassword) {
+		t.Errorf("short password: error = %v, want ErrInvalidPassword", err)
+	}
+	const newPassword = "battery staple"
+	if err := f.ResetPassword(t.Context(), user.ID, newPassword); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Login(t.Context(), "nico", testPassword); !errors.Is(err, ErrInvalidCredentials) {
+		t.Errorf("old password: error = %v, want ErrInvalidCredentials", err)
+	}
+	if _, err := f.Login(t.Context(), "nico", newPassword); err != nil {
+		t.Errorf("new password: %v", err)
+	}
+}
+
+func TestAdminsCannotDisableThemselves(t *testing.T) {
+	f := newFixture(t)
+	admin, other := f.register(t, "admin"), f.register(t, "other")
+	if err := f.SetDisabled(t.Context(), admin, admin.ID, true); !errors.Is(err, ErrOwnAccount) {
+		t.Errorf("own account: error = %v, want ErrOwnAccount", err)
+	}
+	if err := f.SetDisabled(t.Context(), admin, other.ID, true); err != nil || !f.repo.disabled[other.ID] {
+		t.Errorf("other account: error = %v, disabled = %v", err, f.repo.disabled)
+	}
 }

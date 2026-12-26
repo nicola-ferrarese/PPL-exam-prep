@@ -36,7 +36,7 @@ give extra time.
 Hiding the result on the exam page is not enough. What else would tell you that
 an answer is wrong?
 
-- The list of mistakes. The query skips open exams, see
+- The list of mistakes. It leaves out open exams, see
   `TestOpenExamDoesNotCreateMistakes`.
 - A "correct so far" counter. `examStatus` has no field for it.
 - Small differences in the HTML. `TestOpenExamGivesNoClues` checks the pages.
@@ -75,7 +75,8 @@ timers down in background tabs.
 
 1. Make `Reveals` return `true` for exams and run all tests. How many fail, and
    in which packages?
-2. Delete the line with `NOT (s.mode = 'exam' ...)` from `MistakeQuestions` and
-   see which tests notice.
+2. Delete the condition `AND NOT (ss.mode = 'exam' ...)` from the view in
+   `00005_counted_answers.sql` (it came with milestone 6), but keep the
+   semicolon. See which tests notice.
 3. Let the user mark an exam question "to check later". Think first: where does
    the mark live, which layer changes it, and which test would you write?

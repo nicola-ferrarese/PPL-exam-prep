@@ -33,13 +33,6 @@ func createSession(t *testing.T, s *Store, tokenHash string, userID int64, expir
 	}
 }
 
-func disable(t *testing.T, s *Store, userID int64) {
-	t.Helper()
-	if _, err := s.db.ExecContext(t.Context(), `UPDATE users SET disabled_at = 1 WHERE id = ?`, userID); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestAccountRoundTrip(t *testing.T) {
 	s := openTestStore(t)
 	want := createAccount(t, s, "nico")
@@ -80,13 +73,58 @@ func TestDisabledUserIsLockedOut(t *testing.T) {
 	s := openTestStore(t)
 	account := createAccount(t, s, "nico")
 	createSession(t, s, "token", account.ID, testNow.Add(time.Hour))
-	disable(t, s, account.ID)
-
+	if err := s.SetUserDisabled(t.Context(), account.ID, true); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.AccountByUsername(t.Context(), "nico"); !errors.Is(err, auth.ErrNotFound) {
 		t.Errorf("account: error = %v, want ErrNotFound", err)
 	}
+
+	if err := s.SetUserDisabled(t.Context(), account.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AccountByUsername(t.Context(), "nico"); err != nil {
+		t.Errorf("enabled again: %v", err)
+	}
 	if _, err := s.UserBySession(t.Context(), "token", testNow); !errors.Is(err, auth.ErrNotFound) {
-		t.Errorf("running session: error = %v, want ErrNotFound", err)
+		t.Errorf("old session: error = %v, want ErrNotFound", err)
+	}
+}
+
+func TestSetPasswordHashEndsOnlyThatUsersSessions(t *testing.T) {
+	s := openTestStore(t)
+	nico, anna := createAccount(t, s, "nico"), createAccount(t, s, "anna")
+	createSession(t, s, "nico", nico.ID, testNow.Add(time.Hour))
+	createSession(t, s, "anna", anna.ID, testNow.Add(time.Hour))
+	if err := s.SetPasswordHash(t.Context(), nico.ID, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.AccountByUsername(t.Context(), "nico"); err != nil || string(got.PasswordHash) != "new" {
+		t.Errorf("hash = %q, %v; want new", got.PasswordHash, err)
+	}
+	if got := queryValue[string](t, s, `SELECT group_concat(token_hash) FROM login_sessions`); got != "anna" {
+		t.Errorf("remaining sessions = %q, want anna", got)
+	}
+	if err := s.SetPasswordHash(t.Context(), 999, []byte("new")); !errors.Is(err, auth.ErrNotFound) {
+		t.Errorf("unknown user: error = %v, want ErrNotFound", err)
+	}
+}
+
+func TestUsers(t *testing.T) {
+	s := openTestStore(t)
+	nico, anna := createAccount(t, s, "nico"), createAccount(t, s, "anna")
+	if err := s.SetUserDisabled(t.Context(), nico.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Users(t.Context())
+	if err != nil || len(got) != 2 {
+		t.Fatalf("Users() = %+v, %v; want 2", got, err)
+	}
+	if got[0].User != anna.User || got[0].Disabled || got[0].CreatedAt.IsZero() {
+		t.Errorf("first user = %+v", got[0])
+	}
+	if got[1].User != nico.User || !got[1].Disabled {
+		t.Errorf("second user = %+v", got[1])
 	}
 }
 

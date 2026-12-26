@@ -8,6 +8,8 @@ import (
 
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/auth"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/config"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/stats"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/store"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/web"
@@ -29,13 +31,16 @@ func runServe(ctx context.Context, cfg config.Config, args []string, sys system)
 	if err != nil {
 		return err
 	}
+	content := os.DirFS(cfg.ContentDir)
 	handler, err := web.NewHandler(web.Options{
 		Logger:         logger,
 		Database:       db,
 		Auth:           accounts,
 		Study:          study.NewService(db),
+		Stats:          stats.NewService(db),
+		Importer:       question.NewImporter(content, db),
 		Subjects:       db,
-		Content:        os.DirFS(cfg.ContentDir),
+		Content:        content,
 		CookieSecure:   cfg.CookieSecure,
 		SignupEnabled:  cfg.SignupEnabled,
 		TrustedProxies: cfg.TrustedProxies,

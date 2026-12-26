@@ -83,6 +83,8 @@ func (r *memoryRepository) FinishSession(_ context.Context, _ int64, at time.Tim
 	return nil
 }
 
+func (r *memoryRepository) CloseExpiredExams(context.Context, int64, time.Time) error { return nil }
+
 func (r *memoryRepository) Question(context.Context, int64) (Question, error) {
 	return Question{Options: []Option{{ID: wrongID}, {ID: correctID, Correct: true}, {ID: 12}, {ID: 13}}}, nil
 }

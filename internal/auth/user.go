@@ -6,6 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/i18n"
@@ -28,6 +29,16 @@ type User struct {
 	Language i18n.Language
 }
 
+// IsAdmin reports whether the user may open the admin pages.
+func (u User) IsAdmin() bool { return u.Role == RoleAdmin }
+
+// UserDetails is what an admin sees about an account.
+type UserDetails struct {
+	User
+	CreatedAt time.Time
+	Disabled  bool
+}
+
 // Registration is what somebody chooses when an account is created.
 type Registration struct {
 	Username string
@@ -47,6 +58,7 @@ var (
 	ErrInvalidUsername    = errors.New("username must have 3 to 32 letters, digits, dots, hyphens or underscores, and start with a letter or digit")
 	ErrInvalidPassword    = errors.New("password must have at least 10 characters and at most 72 bytes")
 	ErrUsernameTaken      = errors.New("username is already taken")
+	ErrOwnAccount         = errors.New("you cannot disable your own account")
 	ErrNotFound           = errors.New("not found")
 )
 

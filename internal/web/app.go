@@ -15,6 +15,7 @@ import (
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/auth"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/i18n"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/stats"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 )
 
@@ -44,6 +45,8 @@ type Options struct {
 	Database Pinger
 	Auth     *auth.Service
 	Study    *study.Service
+	Stats    *stats.Service
+	Importer *question.Importer
 	Subjects SubjectLister
 	Content  fs.FS // for the images
 
@@ -113,6 +116,20 @@ func (a *app) routes() http.Handler {
 	private("POST /sessions/{id}/finish", a.finishSession)
 	private("GET /sessions/{id}/questions/{number}", a.showQuestion)
 	private("POST /sessions/{id}/questions/{number}", a.answerQuestion)
+	private("GET /stats", a.showStats)
+
+	// Only for admins.
+	admin := func(pattern string, h http.HandlerFunc) {
+		mux.Handle(pattern, a.identifyVisitor(requireLogin(requireAdmin(h))))
+	}
+	admin("GET "+adminURL, a.showAdmin)
+	// A rejected form leaves the browser at the address of the form.
+	admin("GET /admin/{path...}", http.RedirectHandler(adminURL, http.StatusSeeOther).ServeHTTP)
+	admin("POST /admin/import", a.runImport)
+	admin("POST /admin/users", a.createUser)
+	admin("POST /admin/users/{id}/disable", a.disableUser)
+	admin("POST /admin/users/{id}/enable", a.enableUser)
+	admin("POST /admin/users/{id}/password", a.resetPassword)
 
 	return mux
 }

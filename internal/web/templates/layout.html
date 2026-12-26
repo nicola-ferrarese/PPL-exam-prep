@@ -25,6 +25,15 @@
     </form>
     {{- end}}
   </header>
+  {{- if .User}}
+  <nav class="sections" aria-label="{{.T "nav.sections"}}">
+    <a href="/" {{if eq .CurrentURL "/"}}aria-current="page"{{end}}>{{.T "home.title"}}</a>
+    <a href="/stats" {{if .InSection "/stats"}}aria-current="page"{{end}}>{{.T "stats.title"}}</a>
+    {{- if .User.IsAdmin}}
+    <a href="/admin" {{if .InSection "/admin"}}aria-current="page"{{end}}>{{.T "admin.title"}}</a>
+    {{- end}}
+  </nav>
+  {{- end}}
   <main id="main">
     {{template "content" .}}
   </main>

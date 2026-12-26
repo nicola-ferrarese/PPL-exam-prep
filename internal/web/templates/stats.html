@@ -1,0 +1,81 @@
+{{define "title"}}{{.T "stats.title"}}{{end}}
+
+{{define "content"}}
+<h1>{{.T "stats.title"}}</h1>
+{{with .Data.Total}}
+<dl class="tiles">
+  <div class="card"><dt>{{$.T "stats.average_session"}}</dt><dd>{{duration .AverageSession}}</dd></div>
+  <div class="card"><dt>{{$.T "stats.study_time"}}</dt><dd>{{duration .StudyTime}}</dd></div>
+  <div class="card"><dt>{{$.T "stats.sessions"}}</dt><dd>{{.Sessions}}</dd></div>
+  <div class="card"><dt>{{$.T "stats.correct_answers"}}</dt><dd>{{if .Answered}}{{.CorrectPercent}}%{{else}}–{{end}}</dd></div>
+  <div class="card"><dt>{{$.T "stats.seen"}}</dt><dd>{{.SeenPercent}}%</dd></div>
+  <div class="card"><dt>{{$.T "stats.exams_passed"}}</dt><dd>{{if .Exams}}{{.ExamsPassed}} / {{.Exams}}{{else}}–{{end}}</dd></div>
+</dl>
+{{end}}
+
+<section class="card block">
+  <h2>{{.T "stats.last_days" (len .Data.Chart.Columns)}}</h2>
+  <ul class="legend">
+    <li class="series-correct">{{.T "stats.correct"}}</li>
+    <li class="series-wrong">{{.T "stats.wrong"}}</li>
+  </ul>
+  {{with .Data.Chart}}
+  <div class="chart" aria-hidden="true">
+    <div class="axis"><span>{{.Max}}</span><span>{{.Half}}</span><span>0</span></div>
+    <svg viewBox="0 0 {{.Width}} {{.Height}}" preserveAspectRatio="none">
+      <path class="grid" d="M0 0.5H{{.Width}}M0 80H{{.Width}}M0 159.5H{{.Width}}"/>
+      {{- range .Columns}}
+      <g>
+        <title>{{.Date.Format "02/01/2006"}}: {{.Day.Correct}} {{$.T "stats.correct"}}, {{.Day.Wrong}} {{$.T "stats.wrong"}}</title>
+        <rect class="hover" x="{{.X}}" y="0" width="{{$.Data.Chart.ColumnWidth}}" height="{{$.Data.Chart.Height}}"/>
+        {{with .Correct}}<rect class="series-correct" x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{.Height}}"/>{{end}}
+        {{with .Wrong}}<rect class="series-wrong" x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{.Height}}"/>{{end}}
+      </g>
+      {{- end}}
+    </svg>
+    <div class="days">{{range .Columns}}<span>{{.Date.Day}}</span>{{end}}</div>
+  </div>
+  {{end}}
+  <details>
+    <summary>{{.T "stats.show_table"}}</summary>
+    <table>
+      <thead><tr><th>{{.T "stats.day"}}</th><th>{{.T "stats.correct"}}</th><th>{{.T "stats.wrong"}}</th></tr></thead>
+      <tbody>
+        {{- range .Data.Chart.Columns}}
+        <tr><th scope="row">{{.Date.Format "02/01/2006"}}</th><td>{{.Day.Correct}}</td><td>{{.Day.Wrong}}</td></tr>
+        {{- end}}
+      </tbody>
+    </table>
+  </details>
+</section>
+
+<section class="card block">
+  <h2>{{.T "stats.by_subject"}}</h2>
+  <div class="scroll" tabindex="0" role="group" aria-label="{{.T "stats.by_subject"}}">
+    <table>
+      <thead>
+        <tr>
+          <th>{{.T "stats.subject"}}</th>
+          <th>{{.T "stats.answers"}}</th>
+          <th>{{.T "stats.correct_answers"}}</th>
+          <th>{{.T "stats.seen"}}</th>
+          <th>{{.T "stats.study_time"}}</th>
+          <th>{{.T "stats.exams_passed"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{- range .Data.Subjects}}
+        <tr>
+          <th scope="row"><a href="{{.URL}}">{{.Name}}</a></th>
+          <td>{{.Answered}}</td>
+          <td>{{if .Answered}}{{.CorrectPercent}}%{{else}}–{{end}}</td>
+          <td>{{.Seen}} / {{.Bank}}</td>
+          <td>{{duration .StudyTime}}</td>
+          <td>{{if .Exams}}{{.ExamsPassed}} / {{.Exams}}{{else}}–{{end}}</td>
+        </tr>
+        {{- end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}

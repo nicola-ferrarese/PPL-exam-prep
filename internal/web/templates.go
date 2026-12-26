@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"strings"
 
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/i18n"
 )
@@ -19,19 +20,21 @@ var sharedFiles = []string{"layout.html", "partials.html"}
 
 // Pages. Each one fills in the blocks of layout.html.
 const (
+	adminPage        = "admin.html"
 	examPage         = "exam.html"
 	examQuestionPage = "exam_question.html"
 	homePage         = "home.html"
 	loginPage        = "login.html"
 	questionPage     = "question.html"
 	signupPage       = "signup.html"
+	statsPage        = "stats.html"
 	subjectPage      = "subject.html"
 	summaryPage      = "summary.html"
 )
 
 var pageFiles = []string{
-	examPage, examQuestionPage, homePage, loginPage,
-	questionPage, signupPage, subjectPage, summaryPage,
+	adminPage, examPage, examQuestionPage, homePage, loginPage,
+	questionPage, signupPage, statsPage, subjectPage, summaryPage,
 }
 
 // templateSet maps a page file to its parsed template.
@@ -44,7 +47,8 @@ func parseTemplates() (templateSet, error) {
 	if err != nil {
 		return nil, err
 	}
-	shared, err := template.ParseFS(files, sharedFiles...)
+	functions := template.FuncMap{"duration": formatDuration}
+	shared, err := template.New("").Funcs(functions).ParseFS(files, sharedFiles...)
 	if err != nil {
 		return nil, err
 	}
@@ -77,11 +81,18 @@ func (v view) T(key string, args ...any) string {
 	return v.catalog.Translate(v.Language, key, args...)
 }
 
+// InSection reports whether the page is at path or below it.
+func (v view) InSection(path string) bool {
+	current, _, _ := strings.Cut(v.CurrentURL, "?")
+	return current == path || strings.HasPrefix(current, path+"/")
+}
+
 // Languages lists the choices for the language switch.
 func (v view) Languages() []i18n.Language { return i18n.Languages }
 
-// render sends a page, or only its changing parts if HTMX asks. It is rendered in memory first, so that an error
-// halfway does not leave the browser with half a page.
+// render sends a page, or only its changing parts if HTMX asks. It is rendered
+// in memory first, so that an error halfway does not leave the browser with
+// half a page.
 func (a *app) render(w http.ResponseWriter, r *http.Request, status int, page string, data any) {
 	v := view{
 		visitor:       visitorFrom(r),

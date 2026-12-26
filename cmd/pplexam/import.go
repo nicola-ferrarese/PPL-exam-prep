@@ -42,7 +42,7 @@ func importContent(ctx context.Context, content fs.FS, dbPath string, stdout io.
 	}
 	defer db.Close()
 
-	changes, err := question.Import(ctx, content, db)
+	changes, err := question.NewImporter(content, db).Run(ctx, question.CommandLine)
 	if err != nil {
 		return fmt.Errorf("import failed, nothing was changed:\n%w", err)
 	}

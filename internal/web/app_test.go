@@ -21,6 +21,7 @@ import (
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/auth"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/i18n"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/stats"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/store"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 )
@@ -54,16 +55,19 @@ func newTestApp(t *testing.T) Options {
 	if err != nil {
 		t.Fatal(err)
 	}
+	content := fstest.MapFS{
+		"meteorologia/images/una nube.png": {Data: []byte("picture")},
+		"meteorologia/nubi.md":             {Data: []byte("- [x] the answers")},
+	}
 	return Options{
 		Logger:   slog.New(slog.DiscardHandler),
 		Database: db,
 		Auth:     accounts,
 		Study:    study.NewService(db),
 		Subjects: db,
-		Content: fstest.MapFS{
-			"meteorologia/images/una nube.png": {Data: []byte("picture")},
-			"meteorologia/nubi.md":             {Data: []byte("- [x] the answers")},
-		},
+		Stats:    stats.NewService(db),
+		Importer: question.NewImporter(content, db),
+		Content:  content,
 	}
 }
 
@@ -375,6 +379,11 @@ func TestTemplatesUseKnownMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	usage := regexp.MustCompile(`\.T "([^"]+)"`)
+	for _, key := range adminNotices {
+		if !catalog.Has(key) {
+			t.Errorf("unknown notice %q", key)
+		}
+	}
 	for _, file := range slices.Concat(sharedFiles, pageFiles) {
 		source, err := templateFiles.ReadFile("templates/" + file)
 		if err != nil {
@@ -386,4 +395,8 @@ func TestTemplatesUseKnownMessages(t *testing.T) {
 			}
 		}
 	}
+}
+
+func containsAny(s string, parts ...string) bool {
+	return slices.ContainsFunc(parts, func(part string) bool { return strings.Contains(s, part) })
 }

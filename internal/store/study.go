@@ -38,15 +38,13 @@ func (s *Store) MistakeQuestions(ctx context.Context, userID int64, subjectSlug 
 	// The window function numbers the answers to each question, newest first.
 	const query = `
 		WITH answers AS (
-			SELECT i.question_id, i.is_correct, i.answered_at,
+			SELECT question_id, is_correct, answered_at,
 			       row_number() OVER (
-			           PARTITION BY i.question_id
-			           ORDER BY i.answered_at DESC, i.session_id DESC
+			           PARTITION BY question_id
+			           ORDER BY answered_at DESC, session_id DESC
 			       ) AS age
-			FROM study_items i
-			JOIN study_sessions s ON s.id = i.session_id
-			WHERE s.user_id = ? AND i.answered_at IS NOT NULL
-			  AND NOT (s.mode = 'exam' AND s.finished_at IS NULL)
+			FROM counted_answers -- without open exams
+			WHERE user_id = ?
 		)
 		SELECT q.id
 		FROM questions q
