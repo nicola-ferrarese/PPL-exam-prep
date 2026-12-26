@@ -14,7 +14,9 @@ var _ study.Repository = (*Store)(nil)
 
 // PracticeQuestions implements study.Repository.
 func (s *Store) PracticeQuestions(ctx context.Context, userID int64, subjectSlug string, limit int) ([]int64, error) {
-	// NULL sorts first in SQLite, so never answered questions lead.
+	// The inner query picks the questions; NULL sorts first in SQLite, so never
+	// answered ones lead. The outer query mixes them, or a second round would
+	// repeat the order of the first.
 	const query = `
 		WITH answered AS (
 			SELECT i.question_id, max(i.answered_at) AS last_time
@@ -23,13 +25,17 @@ func (s *Store) PracticeQuestions(ctx context.Context, userID int64, subjectSlug
 			WHERE s.user_id = ? AND i.answered_at IS NOT NULL
 			GROUP BY i.question_id
 		)
-		SELECT q.id
-		FROM questions q
-		JOIN subjects s ON s.id = q.subject_id
-		LEFT JOIN answered a ON a.question_id = q.id
-		WHERE s.slug = ? AND q.archived_at IS NULL
-		ORDER BY a.last_time, random()
-		LIMIT ?`
+		SELECT id
+		FROM (
+			SELECT q.id, a.last_time
+			FROM questions q
+			JOIN subjects s ON s.id = q.subject_id
+			LEFT JOIN answered a ON a.question_id = q.id
+			WHERE s.slug = ? AND q.archived_at IS NULL
+			ORDER BY a.last_time, random()
+			LIMIT ?
+		)
+		ORDER BY last_time IS NOT NULL, random()`
 	return s.queryIDs(ctx, query, userID, subjectSlug, limit)
 }
 

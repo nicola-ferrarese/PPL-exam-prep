@@ -132,12 +132,26 @@ func TestPracticeQuestionsPrefersUnseenThenOldest(t *testing.T) {
 	otherSession := f.createSession(t, other.ID, unseen)
 	f.saveAnswer(t, otherSession.ID, 1, f.correctAnswer(t, unseen, 3000))
 
-	for limit, want := range map[int][]int64{1: {unseen}, 10: {unseen, old, recent}} {
+	for limit, want := range map[int][]int64{1: {unseen}, 2: {unseen, old}} {
 		got, err := f.PracticeQuestions(t.Context(), f.userID, "meteorologia", limit)
 		if err != nil || !slices.Equal(got, want) {
 			t.Errorf("limit %d: got %v, %v; want %v", limit, got, err, want)
 		}
 	}
+
+	// A session with both answered questions has them in either order.
+	seenOrders := map[int64]bool{}
+	for range 50 {
+		got, err := f.PracticeQuestions(t.Context(), f.userID, "meteorologia", 10)
+		if err != nil || len(got) != 3 || got[0] != unseen {
+			t.Fatalf("got %v, %v; want all three, %d first", got, err, unseen)
+		}
+		seenOrders[got[1]] = true
+	}
+	if len(seenOrders) != 2 {
+		t.Error("answered questions always come in the same order")
+	}
+
 	if got, err := f.PracticeQuestions(t.Context(), f.userID, "navigazione", 10); err != nil || len(got) != 0 {
 		t.Errorf("unknown subject: got %v, %v; want nothing", got, err)
 	}

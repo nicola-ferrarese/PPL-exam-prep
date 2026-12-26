@@ -32,7 +32,8 @@ var (
 // Repository stores sessions. Lookups that match nothing return ErrNotFound.
 type Repository interface {
 	// PracticeQuestions picks up to limit question IDs of a subject: first
-	// those the user never answered, then those answered longest ago.
+	// those the user never answered, then those answered longest ago. Both
+	// groups are in random order.
 	PracticeQuestions(ctx context.Context, userID int64, subjectSlug string, limit int) ([]int64, error)
 
 	// MistakeQuestions picks up to limit question IDs of a subject whose
@@ -121,6 +122,9 @@ func (s *Service) StartMistakes(ctx context.Context, userID int64, subjectSlug s
 	if err != nil {
 		return 0, err
 	}
+	rand.Shuffle(len(questionIDs), func(i, j int) {
+		questionIDs[i], questionIDs[j] = questionIDs[j], questionIDs[i]
+	})
 	return s.start(ctx, Session{UserID: userID, Mode: ModeMistakes, Subject: question.Subject{Slug: subjectSlug}}, questionIDs)
 }
 

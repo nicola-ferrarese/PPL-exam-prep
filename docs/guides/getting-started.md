@@ -34,6 +34,8 @@ You can leave a practice at any time. "Continue" on the page of the subject brin
 where you were. Starting a new practice in the same subject ends the old one; your answers count
 either way.
 
+The questions and their answers come in a different order each time.
+
 A question leaves the mistakes as soon as you answer it correctly, in any mode.
 
 ## Change the setup

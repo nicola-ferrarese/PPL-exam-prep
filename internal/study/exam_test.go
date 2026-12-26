@@ -150,7 +150,8 @@ func TestMistakesWorkLikePractice(t *testing.T) {
 	}
 	f.answer(t, id, 1, correctID)
 	s := f.session(t, id)
-	if s.Mode != ModeMistakes || s.Items[0].QuestionID != 102 {
+	first, second := s.Items[0].QuestionID, s.Items[1].QuestionID
+	if s.Mode != ModeMistakes || min(first, second) != 102 || max(first, second) != 103 {
 		t.Errorf("unexpected session: %+v", s)
 	}
 	if !s.Reveals(1) || s.Reveals(2) {
