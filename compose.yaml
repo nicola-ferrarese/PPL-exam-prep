@@ -20,5 +20,18 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
     volumes:
       - ./data:/data
-      - ./content:/content:ro
+      - type: bind
+        source: ${CONTENT_DIR:-./content}
+        target: /content
+        read_only: true
     restart: unless-stopped
+
+  # The documentation, only started by "make docs".
+  docs:
+    profiles: [docs]
+    build:
+      context: .
+      dockerfile: website/Dockerfile
+    image: pplexam-docs
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${DOCS_PORT:-8090}:8080"

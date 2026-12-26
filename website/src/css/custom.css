@@ -1,0 +1,20 @@
+/* The colors of the app. */
+:root {
+  --ifm-color-primary: #1d4f91;
+  --ifm-color-primary-dark: #1a4783;
+  --ifm-color-primary-darker: #19437b;
+  --ifm-color-primary-darkest: #143766;
+  --ifm-color-primary-light: #20579f;
+  --ifm-color-primary-lighter: #215ba7;
+  --ifm-color-primary-lightest: #2667bc;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #8db8f2;
+  --ifm-color-primary-dark: #6ea5ee;
+  --ifm-color-primary-darker: #5e9bec;
+  --ifm-color-primary-darkest: #2f7ee6;
+  --ifm-color-primary-light: #accbf6;
+  --ifm-color-primary-lighter: #bcd5f8;
+  --ifm-color-primary-lightest: #ebf3fd;
+}

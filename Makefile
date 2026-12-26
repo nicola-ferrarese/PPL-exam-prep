@@ -2,7 +2,7 @@
 export APP_UID := $(shell id -u)
 export APP_GID := $(shell id -g)
 
-.PHONY: help run import test check fmt build up import-docker admin down logs
+.PHONY: help run import test check fmt build up import-docker admin backup down logs docs
 
 help: ## show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
@@ -38,8 +38,14 @@ import-docker: ## load content/ into the running container
 admin: ## create an admin in the running container: make admin NAME=nico
 	docker compose exec pplexam /pplexam user create --admin --username "$(NAME)"
 
-down: ## stop the app; the data stays in ./data
-	docker compose down
+backup: ## copy the running app's database to data/backups, keeping the newest 30
+	docker compose exec pplexam /pplexam backup --keep 30
+
+down: ## stop everything; the data stays in ./data
+	docker compose --profile docs down
 
 logs: ## follow the container's log
 	docker compose logs -f
+
+docs: ## build the documentation and serve it on http://localhost:8090
+	docker compose up -d --build --wait docs

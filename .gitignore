@@ -1,5 +1,8 @@
 /bin/
 /data/
+/website/node_modules/
+/website/build/
+/website/.docusaurus/
 *.db
 *.db-shm
 *.db-wal

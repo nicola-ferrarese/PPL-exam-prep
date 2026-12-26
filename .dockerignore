@@ -3,6 +3,7 @@
 bin
 data
 docs
+website
 *.db*
 .env
 content

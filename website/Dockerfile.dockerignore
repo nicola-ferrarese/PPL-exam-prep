@@ -1,0 +1,7 @@
+# Used instead of the .dockerignore of the app, which leaves out docs/.
+*
+!docs
+!website
+website/node_modules
+website/build
+website/.docusaurus

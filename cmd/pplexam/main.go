@@ -24,6 +24,8 @@ Commands:
   user create --username NAME [--admin]
                       create an account; asks for the password,
                       or reads it from standard input
+  backup [--keep N]   copy the database to the folder "backups" next to it;
+                      with --keep, delete all but the newest N copies
   healthcheck         exit with status 0 if the local server is healthy
 `
 
@@ -78,6 +80,8 @@ func run(ctx context.Context, args []string, sys system) error {
 		return runImport(ctx, cfg, args, sys.stdout)
 	case "user":
 		return runUser(ctx, cfg, args, sys)
+	case "backup":
+		return runBackup(ctx, cfg, args, sys.stdout)
 	case "healthcheck":
 		return runHealthcheck(ctx, cfg, args)
 	default:

@@ -40,6 +40,7 @@ func TestRunRejectsBadUsage(t *testing.T) {
 		{"fly"},
 		{"serve", "extra"},
 		{"import", "--unknown"},
+		{"backup", "--keep", "-1"},
 		{"healthcheck", "extra"},
 		{"user"},
 		{"user", "delete"},
@@ -80,6 +81,24 @@ func TestImport(t *testing.T) {
 
 	if _, err = runImport(t.TempDir()); err == nil {
 		t.Error("import of an empty folder: error = nil")
+	}
+}
+
+func TestBackup(t *testing.T) {
+	folder := t.TempDir()
+	sys, stdout := testSystem(map[string]string{
+		"DB_PATH": filepath.Join(folder, "test.db"), "CONTENT_DIR": "../../content",
+	}, "")
+	if err := run(t.Context(), []string{"backup"}, sys); err == nil {
+		t.Error("backup without a database: error = nil")
+	}
+	for _, args := range [][]string{{"import"}, {"backup", "--keep", "1"}} {
+		if err := run(t.Context(), args, sys); err != nil {
+			t.Fatalf("run(%q) = %v", args, err)
+		}
+	}
+	if out := stdout.String(); !strings.Contains(out, "Backup written to "+filepath.Join(folder, "backups")) {
+		t.Errorf("output = %q", out)
 	}
 }
 
