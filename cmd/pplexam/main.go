@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/auth"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/config"
 )
 
@@ -20,17 +21,37 @@ Commands:
   serve               start the web server
   import [--dry-run]  load the questions from the content folder;
                       with --dry-run, only check them
+  user create --username NAME [--admin]
+                      create an account; asks for the password,
+                      or reads it from standard input
   healthcheck         exit with status 0 if the local server is healthy
 `
 
 var errUsage = errors.New("invalid usage")
+
+// system is the program's connection to the outside world. Tests replace it.
+type system struct {
+	lookupEnv func(string) (string, bool)
+	stdin     io.Reader
+	stdout    io.Writer
+	stderr    io.Writer
+
+	passwordCost int // see auth.NewService
+}
 
 func main() {
 	// Ctrl+C sends SIGINT; "docker stop" sends SIGTERM.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx, os.Args[1:], os.LookupEnv, os.Stdout, os.Stderr); err != nil {
+	sys := system{
+		lookupEnv:    os.LookupEnv,
+		stdin:        os.Stdin,
+		stdout:       os.Stdout,
+		stderr:       os.Stderr,
+		passwordCost: auth.DefaultPasswordCost,
+	}
+	if err := run(ctx, os.Args[1:], sys); err != nil {
 		fmt.Fprintln(os.Stderr, "pplexam:", err)
 		if errors.Is(err, errUsage) {
 			fmt.Fprint(os.Stderr, "\n", usage)
@@ -40,11 +61,11 @@ func main() {
 }
 
 // run is main without the global state, so tests can call it directly.
-func run(ctx context.Context, args []string, lookup func(string) (string, bool), stdout, stderr io.Writer) error {
+func run(ctx context.Context, args []string, sys system) error {
 	if len(args) == 0 {
 		return fmt.Errorf("%w: missing command", errUsage)
 	}
-	cfg, err := config.Load(lookup)
+	cfg, err := config.Load(sys.lookupEnv)
 	if err != nil {
 		return fmt.Errorf("invalid configuration:\n%w", err)
 	}
@@ -52,9 +73,11 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	command, args := args[0], args[1:]
 	switch command {
 	case "serve":
-		return runServe(ctx, cfg, args, stderr)
+		return runServe(ctx, cfg, args, sys)
 	case "import":
-		return runImport(ctx, cfg, args, stdout)
+		return runImport(ctx, cfg, args, sys.stdout)
+	case "user":
+		return runUser(ctx, cfg, args, sys)
 	case "healthcheck":
 		return runHealthcheck(ctx, cfg, args)
 	default:

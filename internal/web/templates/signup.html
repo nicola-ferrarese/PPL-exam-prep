@@ -1,0 +1,18 @@
+{{define "title"}}{{.T "signup.title"}}{{end}}
+
+{{define "content"}}
+<section class="card narrow">
+  <h1>{{.T "signup.title"}}</h1>
+  {{with .Data.ErrorKey}}<p class="error" role="alert">{{$.T .}}</p>{{end}}
+  <form class="stack" method="post" action="/signup">
+    <label for="username">{{.T "form.username"}}</label>
+    <input id="username" name="username" value="{{.Data.Username}}" autocomplete="username" autocapitalize="none" aria-describedby="username-hint" minlength="3" maxlength="32" required autofocus>
+    <p class="hint" id="username-hint">{{.T "signup.username_hint"}}</p>
+    <label for="password">{{.T "form.password"}}</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-hint" minlength="10" required>
+    <p class="hint" id="password-hint">{{.T "signup.password_hint"}}</p>
+    <button class="primary">{{.T "signup.submit"}}</button>
+  </form>
+  <p class="hint">{{.T "signup.have_account"}} <a href="/login">{{.T "nav.login"}}</a></p>
+</section>
+{{end}}

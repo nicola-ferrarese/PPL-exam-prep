@@ -11,14 +11,27 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/store"
 )
 
-// environment returns a variable lookup backed by a map.
-func environment(env map[string]string) func(string) (string, bool) {
-	return func(key string) (string, bool) {
-		v, ok := env[key]
-		return v, ok
-	}
+// testSystem returns a system with the given variables and input. Its output
+// goes to the returned buffer.
+func testSystem(env map[string]string, stdin string) (system, *bytes.Buffer) {
+	var stdout bytes.Buffer
+	return system{
+		lookupEnv: func(key string) (string, bool) {
+			v, ok := env[key]
+			return v, ok
+		},
+		stdin:  strings.NewReader(stdin),
+		stdout: &stdout,
+		stderr: io.Discard,
+
+		passwordCost: bcrypt.MinCost,
+	}, &stdout
 }
 
 func TestRunRejectsBadUsage(t *testing.T) {
@@ -28,8 +41,12 @@ func TestRunRejectsBadUsage(t *testing.T) {
 		{"serve", "extra"},
 		{"import", "--unknown"},
 		{"healthcheck", "extra"},
+		{"user"},
+		{"user", "delete"},
+		{"user", "create"},
 	} {
-		if err := run(t.Context(), args, environment(nil), io.Discard, io.Discard); !errors.Is(err, errUsage) {
+		sys, _ := testSystem(nil, "")
+		if err := run(t.Context(), args, sys); !errors.Is(err, errUsage) {
 			t.Errorf("run(%q) = %v, want errUsage", args, err)
 		}
 	}
@@ -38,10 +55,9 @@ func TestRunRejectsBadUsage(t *testing.T) {
 func TestImport(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "test.db")
 	runImport := func(contentDir string, flags ...string) (string, error) {
-		var out bytes.Buffer
-		env := environment(map[string]string{"DB_PATH": dbPath, "CONTENT_DIR": contentDir})
-		err := run(t.Context(), append([]string{"import"}, flags...), env, &out, io.Discard)
-		return out.String(), err
+		sys, stdout := testSystem(map[string]string{"DB_PATH": dbPath, "CONTENT_DIR": contentDir}, "")
+		err := run(t.Context(), append([]string{"import"}, flags...), sys)
+		return stdout.String(), err
 	}
 	const contentDir = "../../content" // the real files in this repository
 
@@ -67,15 +83,41 @@ func TestImport(t *testing.T) {
 	}
 }
 
+func TestUserCreate(t *testing.T) {
+	const password = "correct horse"
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	sys, stdout := testSystem(map[string]string{"DB_PATH": dbPath}, password+"\n")
+
+	if err := run(t.Context(), []string{"user", "create", "--username", "Nico", "--admin"}, sys); err != nil {
+		t.Fatal(err)
+	}
+	if want := "Created admin account \"nico\"\n"; stdout.String() != want {
+		t.Errorf("output = %q, want %q", stdout, want)
+	}
+
+	db, err := store.Open(t.Context(), dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	account, err := db.AccountByUsername(t.Context(), "nico")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bcrypt.CompareHashAndPassword(account.PasswordHash, []byte(password)) != nil {
+		t.Error("the stored password is not the one typed")
+	}
+}
+
 func TestHealthcheck(t *testing.T) {
 	status := http.StatusOK
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 	}))
 	defer srv.Close()
-	env := environment(map[string]string{"ADDR": srv.Listener.Addr().String()})
+	sys, _ := testSystem(map[string]string{"ADDR": srv.Listener.Addr().String()}, "")
 	healthcheck := func() error {
-		return run(t.Context(), []string{"healthcheck"}, env, io.Discard, io.Discard)
+		return run(t.Context(), []string{"healthcheck"}, sys)
 	}
 
 	if err := healthcheck(); err != nil {

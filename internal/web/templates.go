@@ -1,0 +1,80 @@
+package web
+
+import (
+	"bytes"
+	"embed"
+	"fmt"
+	"html/template"
+	"net/http"
+
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/i18n"
+)
+
+//go:embed templates/*.html
+var templateFiles embed.FS
+
+const layoutFile = "templates/layout.html"
+
+// Pages. Each one fills in the blocks of layout.html.
+const (
+	homePage   = "home.html"
+	loginPage  = "login.html"
+	signupPage = "signup.html"
+)
+
+var pageFiles = []string{homePage, loginPage, signupPage}
+
+// templateSet maps a page file to its parsed template.
+type templateSet map[string]*template.Template
+
+// parseTemplates parses every page at startup, so a broken template stops the
+// program at once and not when somebody opens the page.
+func parseTemplates() (templateSet, error) {
+	set := make(templateSet)
+	for _, page := range pageFiles {
+		t, err := template.ParseFS(templateFiles, layoutFile, "templates/"+page)
+		if err != nil {
+			return nil, err
+		}
+		set[page] = t
+	}
+	return set, nil
+}
+
+// view is what every template receives. Data differs per page.
+type view struct {
+	visitor
+	CurrentURL    string // where to return to after changing the language
+	SignupEnabled bool
+	Data          any
+	catalog       *i18n.Catalog
+}
+
+// T translates a message. In templates: {{.T "home.title"}}.
+func (v view) T(key string, args ...any) string {
+	return v.catalog.Translate(v.Language, key, args...)
+}
+
+// Languages lists the choices for the language switch.
+func (v view) Languages() []i18n.Language { return i18n.Languages }
+
+// render sends a page. It is rendered in memory first, so that an error
+// halfway does not leave the browser with half a page.
+func (a *app) render(w http.ResponseWriter, r *http.Request, status int, page string, data any) {
+	v := view{
+		visitor:       visitorFrom(r),
+		CurrentURL:    r.URL.RequestURI(),
+		SignupEnabled: a.SignupEnabled,
+		Data:          data,
+		catalog:       a.catalog,
+	}
+	var body bytes.Buffer
+	if err := a.templates[page].ExecuteTemplate(&body, "layout.html", v); err != nil {
+		a.serverError(w, r, fmt.Errorf("render %s: %w", page, err))
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store") // pages are personal
+	w.WriteHeader(status)
+	body.WriteTo(w)
+}

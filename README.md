@@ -1,22 +1,39 @@
 # PPL exam preparation
 
-A web app to study for the PPL theory exam, written in Go. Work in progress:
-questions are imported from Markdown into SQLite, and the study features come next.
+A web app to study for the PPL theory exam, written in Go. Questions are written
+in Markdown and stored in SQLite. The interface is in Italian and English.
 
-## Run it
+Work in progress: accounts and the question bank work, and the study modes come
+next.
 
-Needs Docker, or Go (version in `go.mod`).
+## Run it with Docker
+
+Needs only Docker and `make`.
 
 ```sh
-make up             # in Docker, on http://localhost:8080
-make import-docker  # load the questions into the running container
-
-make run            # or directly with Go
-make import
-make check          # formatting, vet, tests and question files
+make up               # build and start
+make import-docker    # load the questions
+make admin NAME=nico  # create your account; asks for a password
 ```
 
-Check that it is alive: `curl localhost:8080/healthz`
+Open http://localhost:8080. Your data stays in `./data`, also after `make down`.
+
+To use another port, open the app to your local network or enable sign-up, copy
+`.env.example` to `.env`, edit it, and run `make up` again.
+
+This setup has no HTTPS. Do not expose it to the internet without a reverse
+proxy such as Caddy in front of it.
+
+## Develop
+
+Needs Go (version in `go.mod`).
+
+```sh
+make import   # load the questions
+make run      # start on http://localhost:8080
+make check    # formatting, vet, tests and question files
+make help     # everything else
+```
 
 To write questions, see [content/README.md](content/README.md).
 
@@ -29,6 +46,9 @@ To write questions, see [content/README.md](content/README.md).
 | `SHUTDOWN_TIMEOUT` | `8s` | Time given to running requests on exit |
 | `DB_PATH` | `data/pplexam.db` | SQLite file |
 | `CONTENT_DIR` | `content` | Folder with the questions |
+| `COOKIE_SECURE` | `true` | Send cookies over HTTPS only. Must be `false` without HTTPS |
+| `SIGNUP_ENABLED` | `false` | Let visitors create an account |
+| `TRUSTED_PROXIES` | none | Networks whose `X-Forwarded-For` is believed, e.g. `172.18.0.0/16` |
 
 ## Layout
 
@@ -37,7 +57,9 @@ To write questions, see [content/README.md](content/README.md).
 | `cmd/pplexam` | Entry point and commands |
 | `internal/config` | Settings from environment variables |
 | `internal/question` | Question types, Markdown parser, import rules |
+| `internal/auth` | Accounts, passwords, login sessions |
+| `internal/i18n` | Interface translations |
 | `internal/store` | SQLite database and migrations |
-| `internal/web` | Routes, middleware, server |
+| `internal/web` | Routes, middleware, handlers, pages |
 | `content` | Questions in Markdown |
 | `docs/learning` | Notes on the Go concepts used in each milestone |

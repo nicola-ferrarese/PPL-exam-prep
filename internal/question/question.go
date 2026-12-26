@@ -24,6 +24,12 @@ type ExamRules struct {
 	Minutes   int
 }
 
+// SubjectSummary is a subject with the size of its question bank.
+type SubjectSummary struct {
+	Subject
+	QuestionCount int
+}
+
 // Question is a multiple-choice question with exactly one correct option.
 // Fields ending in HTML hold safe HTML rendered from Markdown.
 type Question struct {

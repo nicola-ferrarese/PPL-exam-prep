@@ -30,6 +30,9 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return nil, fmt.Errorf("create database folder: %w", err)
 	}
+	if err := createPrivateFile(path); err != nil {
+		return nil, fmt.Errorf("create database file: %w", err)
+	}
 	db, err := sql.Open("sqlite", dataSourceName(path))
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
@@ -38,6 +41,16 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, errors.Join(fmt.Errorf("migrate database %s: %w", path, err), db.Close())
 	}
 	return &Store{db: db}, nil
+}
+
+// createPrivateFile creates the database file, if missing, so that only its
+// owner can read it. SQLite would let everyone read it.
+func createPrivateFile(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // Close releases the database.

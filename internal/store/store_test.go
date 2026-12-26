@@ -28,8 +28,12 @@ func TestOpenKeepsExistingData(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(path); err != nil {
+	info, err := os.Stat(path)
+	if err != nil {
 		t.Fatalf("database is not where it should be: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("database permissions = %o, want 600", got)
 	}
 
 	s, err = Open(t.Context(), path)

@@ -1,13 +1,23 @@
-# Local development only. The real deployment lives in the home-lab-PI repo.
-name: pplexam-dev
+# Standalone deployment: the complete app, with nothing else required.
+#
+#   make up && make import-docker && make admin NAME=nico
+#
+# Settings can be changed in a .env file; see .env.example.
+name: pplexam-standalone
+
 services:
   pplexam:
     build: .
-    user: "1000:1000"
+    image: pplexam
+    user: "${APP_UID:-1000}:${APP_GID:-1000}" # owner of ./data
     environment:
-      LOG_LEVEL: debug
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
+      # There is no HTTPS here, so cookies must be allowed over plain HTTP.
+      COOKIE_SECURE: "false"
     ports:
-      - "127.0.0.1:8080:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
     volumes:
       - ./data:/data
       - ./content:/content:ro
+    restart: unless-stopped

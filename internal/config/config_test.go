@@ -2,6 +2,8 @@ package config
 
 import (
 	"log/slog"
+	"net/netip"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +30,7 @@ func TestLoad(t *testing.T) {
 				ShutdownTimeout: 8 * time.Second,
 				DBPath:          "data/pplexam.db",
 				ContentDir:      "content",
+				CookieSecure:    true,
 			},
 		},
 		{
@@ -38,6 +41,9 @@ func TestLoad(t *testing.T) {
 				"SHUTDOWN_TIMEOUT": "3s",
 				"DB_PATH":          "/data/app.db",
 				"CONTENT_DIR":      "/content",
+				"COOKIE_SECURE":    "false",
+				"SIGNUP_ENABLED":   "true",
+				"TRUSTED_PROXIES":  "172.18.0.0/16, ::1/128",
 			},
 			want: Config{
 				Addr:            "127.0.0.1:9000",
@@ -45,6 +51,9 @@ func TestLoad(t *testing.T) {
 				ShutdownTimeout: 3 * time.Second,
 				DBPath:          "/data/app.db",
 				ContentDir:      "/content",
+				CookieSecure:    false,
+				SignupEnabled:   true,
+				TrustedProxies:  []netip.Prefix{netip.MustParsePrefix("172.18.0.0/16"), netip.MustParsePrefix("::1/128")},
 			},
 		},
 	}
@@ -54,7 +63,7 @@ func TestLoad(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Load() error = %v", err)
 			}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("Load() = %+v, want %+v", got, tt.want)
 			}
 		})
@@ -62,18 +71,22 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoadReportsEveryError(t *testing.T) {
-	_, err := Load(lookupIn(map[string]string{
+	invalid := map[string]string{
 		"ADDR":             "8080",
 		"LOG_LEVEL":        "loud",
 		"SHUTDOWN_TIMEOUT": "-1s",
 		"DB_PATH":          "",
 		"CONTENT_DIR":      "",
-	}))
+		"COOKIE_SECURE":    "maybe",
+		"SIGNUP_ENABLED":   "maybe",
+		"TRUSTED_PROXIES":  "caddy",
+	}
+	_, err := Load(lookupIn(invalid))
 	if err == nil {
 		t.Fatal("Load() error = nil, want an error")
 	}
-	for _, key := range []string{"ADDR", "LOG_LEVEL", "SHUTDOWN_TIMEOUT", "DB_PATH", "CONTENT_DIR"} {
-		if !strings.Contains(err.Error(), key) {
+	for key := range invalid {
+		if !strings.Contains(err.Error(), key+": ") {
 			t.Errorf("error %q does not mention %s", err, key)
 		}
 	}

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="{{.Language}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{block "title" .}}{{end}} · {{.T "app.name"}}</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">{{.T "app.name"}}</a>
+    <form class="languages" method="post" action="/language" aria-label="{{.T "nav.language"}}">
+      <input type="hidden" name="next" value="{{.CurrentURL}}">
+      {{- range .Languages}}
+      <button name="language" value="{{.}}" lang="{{.}}" aria-pressed="{{eq . $.Language}}">{{.}}</button>
+      {{- end}}
+    </form>
+    {{- if .User}}
+    <form method="post" action="/logout">
+      <button class="quiet">{{.T "nav.logout"}}</button>
+    </form>
+    {{- end}}
+  </header>
+  <main>
+    {{block "content" .}}{{end}}
+  </main>
+</body>
+</html>
