@@ -1,0 +1,10 @@
+# Local development only. The real deployment lives in the home-lab-PI repo.
+name: pplexam-dev
+services:
+  pplexam:
+    build: .
+    user: "1000:1000"
+    environment:
+      LOG_LEVEL: debug
+    ports:
+      - "127.0.0.1:8080:8080"
