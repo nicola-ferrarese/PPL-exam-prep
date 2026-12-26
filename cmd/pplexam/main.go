@@ -4,35 +4,33 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
-	"log/slog"
-	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/config"
-	"github.com/nicola-ferrarese/PPL-exam-prep/internal/web"
 )
 
 const usage = `Usage: pplexam <command>
 
 Commands:
-  serve        start the web server
-  healthcheck  exit with status 0 if the local server is healthy
+  serve               start the web server
+  import [--dry-run]  load the questions from the content folder;
+                      with --dry-run, only check them
+  healthcheck         exit with status 0 if the local server is healthy
 `
 
-var errUsage = errors.New("expected exactly one valid command")
+var errUsage = errors.New("invalid usage")
 
 func main() {
 	// Ctrl+C sends SIGINT; "docker stop" sends SIGTERM.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx, os.Args[1:], os.LookupEnv, os.Stderr); err != nil {
+	if err := run(ctx, os.Args[1:], os.LookupEnv, os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "pplexam:", err)
 		if errors.Is(err, errUsage) {
 			fmt.Fprint(os.Stderr, "\n", usage)
@@ -42,58 +40,42 @@ func main() {
 }
 
 // run is main without the global state, so tests can call it directly.
-func run(ctx context.Context, args []string, lookup func(string) (string, bool), logOut io.Writer) error {
-	if len(args) != 1 {
-		return errUsage
+func run(ctx context.Context, args []string, lookup func(string) (string, bool), stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		return fmt.Errorf("%w: missing command", errUsage)
 	}
 	cfg, err := config.Load(lookup)
 	if err != nil {
 		return fmt.Errorf("invalid configuration:\n%w", err)
 	}
 
-	switch args[0] {
+	command, args := args[0], args[1:]
+	switch command {
 	case "serve":
-		return serve(ctx, cfg, logOut)
+		return runServe(ctx, cfg, args, stderr)
+	case "import":
+		return runImport(ctx, cfg, args, stdout)
 	case "healthcheck":
-		return healthcheck(ctx, cfg.Addr)
+		return runHealthcheck(ctx, cfg, args)
 	default:
-		return fmt.Errorf("unknown command %q: %w", args[0], errUsage)
+		return fmt.Errorf("%w: unknown command %q", errUsage, command)
 	}
 }
 
-func serve(ctx context.Context, cfg config.Config, logOut io.Writer) error {
-	logger := slog.New(slog.NewTextHandler(logOut, &slog.HandlerOptions{Level: cfg.LogLevel}))
-	ln, err := net.Listen("tcp", cfg.Addr)
-	if err != nil {
-		return err
-	}
-	return web.Serve(ctx, ln, web.NewHandler(logger), logger, cfg.ShutdownTimeout)
+// newFlagSet returns a silent flag set; main prints errors and usage itself.
+func newFlagSet(command string) *flag.FlagSet {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	return flags
 }
 
-// healthcheck lets Docker probe the server: the final image has no shell or
-// curl, so the binary checks itself.
-func healthcheck(ctx context.Context, addr string) error {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return err
+// parseFlags reads the flags and refuses any other argument.
+func parseFlags(flags *flag.FlagSet, args []string) error {
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("%w: %s: %w", errUsage, flags.Name(), err)
 	}
-	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
-		host = "localhost" // listening on every interface
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, port)+"/healthz", nil)
-	if err != nil {
-		return err
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("unhealthy: server answered %s", resp.Status)
+	if flags.NArg() > 0 {
+		return fmt.Errorf("%w: %s: unexpected argument %q", errUsage, flags.Name(), flags.Arg(0))
 	}
 	return nil
 }

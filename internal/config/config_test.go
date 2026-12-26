@@ -22,7 +22,13 @@ func TestLoad(t *testing.T) {
 	}{
 		{
 			name: "defaults",
-			want: Config{Addr: ":8080", LogLevel: slog.LevelInfo, ShutdownTimeout: 8 * time.Second},
+			want: Config{
+				Addr:            ":8080",
+				LogLevel:        slog.LevelInfo,
+				ShutdownTimeout: 8 * time.Second,
+				DBPath:          "data/pplexam.db",
+				ContentDir:      "content",
+			},
 		},
 		{
 			name: "everything set",
@@ -30,8 +36,16 @@ func TestLoad(t *testing.T) {
 				"ADDR":             "127.0.0.1:9000",
 				"LOG_LEVEL":        "debug",
 				"SHUTDOWN_TIMEOUT": "3s",
+				"DB_PATH":          "/data/app.db",
+				"CONTENT_DIR":      "/content",
 			},
-			want: Config{Addr: "127.0.0.1:9000", LogLevel: slog.LevelDebug, ShutdownTimeout: 3 * time.Second},
+			want: Config{
+				Addr:            "127.0.0.1:9000",
+				LogLevel:        slog.LevelDebug,
+				ShutdownTimeout: 3 * time.Second,
+				DBPath:          "/data/app.db",
+				ContentDir:      "/content",
+			},
 		},
 	}
 	for _, tt := range tests {
@@ -52,11 +66,13 @@ func TestLoadReportsEveryError(t *testing.T) {
 		"ADDR":             "8080",
 		"LOG_LEVEL":        "loud",
 		"SHUTDOWN_TIMEOUT": "-1s",
+		"DB_PATH":          "",
+		"CONTENT_DIR":      "",
 	}))
 	if err == nil {
 		t.Fatal("Load() error = nil, want an error")
 	}
-	for _, key := range []string{"ADDR", "LOG_LEVEL", "SHUTDOWN_TIMEOUT"} {
+	for _, key := range []string{"ADDR", "LOG_LEVEL", "SHUTDOWN_TIMEOUT", "DB_PATH", "CONTENT_DIR"} {
 		if !strings.Contains(err.Error(), key) {
 			t.Errorf("error %q does not mention %s", err, key)
 		}

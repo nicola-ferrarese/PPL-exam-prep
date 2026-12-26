@@ -15,6 +15,8 @@ type Config struct {
 	Addr            string        // address to listen on, e.g. ":8080"
 	LogLevel        slog.Level    // debug, info, warn or error
 	ShutdownTimeout time.Duration // how long to wait for running requests on exit
+	DBPath          string        // SQLite file
+	ContentDir      string        // folder with subjects.yaml and the questions
 }
 
 // Load builds a Config using lookup to read variables. Production code passes
@@ -26,6 +28,8 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		Addr:            ":8080",
 		LogLevel:        slog.LevelInfo,
 		ShutdownTimeout: 8 * time.Second, // Docker kills a container after 10s
+		DBPath:          "data/pplexam.db",
+		ContentDir:      "content",
 	}
 	var errs []error
 
@@ -49,6 +53,18 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 			errs = append(errs, fmt.Errorf("SHUTDOWN_TIMEOUT: must be positive, got %s", d))
 		}
 		cfg.ShutdownTimeout = d
+	}
+	if v, ok := lookup("DB_PATH"); ok {
+		if v == "" {
+			errs = append(errs, errors.New("DB_PATH: must not be empty"))
+		}
+		cfg.DBPath = v
+	}
+	if v, ok := lookup("CONTENT_DIR"); ok {
+		if v == "" {
+			errs = append(errs, errors.New("CONTENT_DIR: must not be empty"))
+		}
+		cfg.ContentDir = v
 	}
 
 	if err := errors.Join(errs...); err != nil {

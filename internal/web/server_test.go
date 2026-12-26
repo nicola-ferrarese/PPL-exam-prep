@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -13,8 +14,29 @@ import (
 	"time"
 )
 
+// pingerFunc lets a plain function act as a Pinger, like http.HandlerFunc.
+type pingerFunc func(context.Context) error
+
+func (f pingerFunc) Ping(ctx context.Context) error { return f(ctx) }
+
+func newTestHandler(pingErr error) http.Handler {
+	database := pingerFunc(func(context.Context) error { return pingErr })
+	return NewHandler(slog.New(slog.DiscardHandler), database)
+}
+
+func TestHealthFailsWithoutDatabase(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newTestHandler(errors.New("disk on fire")).ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("status = %d, want 503", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "fire") {
+		t.Error("response leaks the internal error")
+	}
+}
+
 func TestRoutes(t *testing.T) {
-	h := NewHandler(slog.New(slog.DiscardHandler))
+	h := newTestHandler(nil)
 	tests := []struct {
 		method, path string
 		wantStatus   int

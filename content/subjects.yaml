@@ -1,0 +1,40 @@
+# Subjects in display order. A slug is permanent: question files refer to it.
+# The exam numbers are PLACEHOLDERS (75 seconds per question): confirm the real
+# ones with your flight school.
+subjects:
+  - slug: normativa-aeronautica
+    name_it: Normativa aeronautica
+    name_en: Air law
+    exam: {questions: 16, minutes: 20}
+  - slug: conoscenza-aeromobile
+    name_it: Conoscenza generale dell'aeromobile
+    name_en: Aircraft general knowledge
+    exam: {questions: 16, minutes: 20}
+  - slug: prestazioni-pianificazione
+    name_it: Prestazioni e pianificazione del volo
+    name_en: Flight performance and planning
+    exam: {questions: 16, minutes: 20}
+  - slug: prestazioni-umane
+    name_it: Prestazioni umane
+    name_en: Human performance
+    exam: {questions: 16, minutes: 20}
+  - slug: meteorologia
+    name_it: Meteorologia
+    name_en: Meteorology
+    exam: {questions: 16, minutes: 20}
+  - slug: navigazione
+    name_it: Navigazione
+    name_en: Navigation
+    exam: {questions: 16, minutes: 20}
+  - slug: procedure-operative
+    name_it: Procedure operative
+    name_en: Operational procedures
+    exam: {questions: 16, minutes: 20}
+  - slug: principi-del-volo
+    name_it: Principi del volo
+    name_en: Principles of flight
+    exam: {questions: 16, minutes: 20}
+  - slug: comunicazioni
+    name_it: Comunicazioni
+    name_en: Communications
+    exam: {questions: 16, minutes: 20}

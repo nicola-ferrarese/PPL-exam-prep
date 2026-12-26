@@ -13,18 +13,32 @@ import (
 	"time"
 )
 
+// Pinger is anything whose availability can be checked, such as a database.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
 // NewHandler returns the complete application: every route plus middleware.
-func NewHandler(logger *slog.Logger) http.Handler {
+func NewHandler(logger *slog.Logger, database Pinger) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", handleHealth)
+	mux.Handle("GET /healthz", handleHealth(logger, database))
 
 	// The outermost middleware runs first, so panics are logged as 500s.
 	return logRequests(logger, recoverPanics(logger, mux))
 }
 
-func handleHealth(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	io.WriteString(w, "ok\n")
+// handleHealth reports whether the app can do useful work, which it cannot
+// without its database.
+func handleHealth(logger *slog.Logger, database Pinger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := database.Ping(r.Context()); err != nil {
+			logger.Error("health check failed", "error", err)
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		io.WriteString(w, "ok\n")
+	}
 }
 
 // Serve handles requests on ln until ctx is cancelled. It then stops accepting
