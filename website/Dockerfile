@@ -7,7 +7,9 @@ COPY website/package.json website/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY docs /src/docs
 COPY website ./
-RUN npm run build
+# The public address, for links in the sitemap and in previews.
+ARG DOCS_URL=http://localhost:8090
+RUN DOCS_URL="$DOCS_URL" npm run build
 
 FROM caddy:2-alpine
 COPY --from=build /src/website/build /srv
