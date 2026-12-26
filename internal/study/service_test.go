@@ -1,0 +1,249 @@
+package study
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+)
+
+const (
+	testUser   = int64(1)
+	wrongID    = int64(10)
+	correctID  = int64(11)
+	testSlug   = "meteorologia"
+	startCount = 3
+)
+
+// memoryRepository holds one session. Every question has the same options.
+type memoryRepository struct {
+	questionIDs []int64
+	session     Session
+}
+
+func (r *memoryRepository) PracticeQuestions(_ context.Context, _ int64, _ string, limit int) ([]int64, error) {
+	return r.questionIDs[:min(limit, len(r.questionIDs))], nil
+}
+
+func (r *memoryRepository) CreateSession(_ context.Context, s Session) (int64, error) {
+	s.ID = 1
+	r.session = s
+	return s.ID, nil
+}
+
+func (r *memoryRepository) Session(_ context.Context, userID, sessionID int64) (Session, error) {
+	if r.session.ID != sessionID || r.session.UserID != userID {
+		return Session{}, ErrNotFound
+	}
+	s := r.session
+	s.Items = slices.Clone(s.Items)
+	return s, nil
+}
+
+func (r *memoryRepository) SaveAnswer(_ context.Context, _ int64, number int, a Answer, finished bool) error {
+	r.session.Items[number-1].Answer = &a
+	if finished {
+		r.session.FinishedAt = a.At
+	}
+	return nil
+}
+
+func (r *memoryRepository) FinishSession(_ context.Context, _ int64, at time.Time) error {
+	r.session.FinishedAt = at
+	return nil
+}
+
+func (r *memoryRepository) Question(context.Context, int64) (Question, error) {
+	return Question{Options: []Option{{ID: wrongID}, {ID: correctID, Correct: true}, {ID: 12}, {ID: 13}}}, nil
+}
+
+type fixture struct {
+	*Service
+	now time.Time
+}
+
+func newFixture() *fixture {
+	f := &fixture{now: time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)}
+	f.Service = NewService(&memoryRepository{questionIDs: []int64{101, 102, 103}})
+	f.Service.now = func() time.Time { return f.now }
+	return f
+}
+
+// start begins a session with three questions.
+func (f *fixture) start(t *testing.T) int64 {
+	t.Helper()
+	id, err := f.StartPractice(t.Context(), testUser, testSlug, startCount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func (f *fixture) answer(t *testing.T, sessionID int64, number int, optionID int64) {
+	t.Helper()
+	if err := f.Answer(t.Context(), testUser, sessionID, number, optionID); err != nil {
+		t.Fatalf("answer question %d: %v", number, err)
+	}
+}
+
+func (f *fixture) session(t *testing.T, sessionID int64) Session {
+	t.Helper()
+	s, err := f.Session(t.Context(), testUser, sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestPracticeFromStartToEnd(t *testing.T) {
+	f := newFixture()
+	id := f.start(t)
+
+	f.now = f.now.Add(20 * time.Second)
+	f.answer(t, id, 1, correctID)
+	f.now = f.now.Add(40 * time.Second)
+	f.answer(t, id, 2, wrongID)
+
+	s := f.session(t, id)
+	if s.Finished() {
+		t.Error("finished with one question left")
+	}
+	if current, ok := s.Current(); !ok || current.Number != 3 {
+		t.Errorf("current question = %d, %v; want 3", current.Number, ok)
+	}
+	if got := s.Items[1].Answer.Duration; got != 40*time.Second {
+		t.Errorf("duration = %s, want 40s", got)
+	}
+
+	f.answer(t, id, 3, correctID)
+	s = f.session(t, id)
+	if !s.Finished() {
+		t.Error("not finished after the last answer")
+	}
+	if got, want := s.Score(), (Score{Correct: 2, Answered: 3, Total: 3}); got != want || got.Percent() != 66 {
+		t.Errorf("score = %+v (%d%%), want %+v (66%%)", got, got.Percent(), want)
+	}
+}
+
+func TestStartPracticeErrors(t *testing.T) {
+	f := newFixture()
+	for _, count := range []int{-1, 0, MaxPracticeQuestions + 1} {
+		if _, err := f.StartPractice(t.Context(), testUser, testSlug, count); !errors.Is(err, ErrInvalidCount) {
+			t.Errorf("count %d: error = %v, want ErrInvalidCount", count, err)
+		}
+	}
+	empty := NewService(&memoryRepository{})
+	if _, err := empty.StartPractice(t.Context(), testUser, testSlug, 10); !errors.Is(err, ErrNoQuestions) {
+		t.Errorf("empty subject: error = %v, want ErrNoQuestions", err)
+	}
+}
+
+func TestAnswerErrors(t *testing.T) {
+	const otherUser = testUser + 1
+	tests := []struct {
+		name     string
+		user     int64
+		number   int
+		optionID int64
+		want     error
+	}{
+		{"question already answered", testUser, 1, correctID, ErrNotCurrent},
+		{"question skipped", testUser, 3, correctID, ErrNotCurrent},
+		{"question does not exist", testUser, 99, correctID, ErrNotCurrent},
+		{"option does not exist", testUser, 2, 999, ErrUnknownOption},
+		{"session of somebody else", otherUser, 2, correctID, ErrNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture()
+			id := f.start(t)
+			f.answer(t, id, 1, wrongID)
+			if err := f.Answer(t.Context(), tt.user, id, tt.number, tt.optionID); !errors.Is(err, tt.want) {
+				t.Errorf("Answer() error = %v, want %v", err, tt.want)
+			}
+			if got := f.session(t, id).Score(); got != (Score{Answered: 1, Total: 3}) {
+				t.Errorf("score changed to %+v", got)
+			}
+		})
+	}
+}
+
+func TestFinishEarly(t *testing.T) {
+	f := newFixture()
+	id := f.start(t)
+	f.answer(t, id, 1, correctID)
+	finishedAt := f.now
+	for range 2 { // the second time changes nothing
+		if err := f.Finish(t.Context(), testUser, id); err != nil {
+			t.Fatal(err)
+		}
+		f.now = f.now.Add(time.Minute)
+	}
+	if got := f.session(t, id).FinishedAt; !got.Equal(finishedAt) {
+		t.Errorf("finished at %s, want %s", got, finishedAt)
+	}
+	if err := f.Answer(t.Context(), testUser, id, 2, correctID); !errors.Is(err, ErrFinished) {
+		t.Errorf("answer after finishing: error = %v, want ErrFinished", err)
+	}
+}
+
+func TestIdleSessionCloses(t *testing.T) {
+	f := newFixture()
+	id := f.start(t)
+	f.now = f.now.Add(time.Minute)
+	f.answer(t, id, 1, correctID)
+	lastAnswer := f.now
+
+	f.now = lastAnswer.Add(idleLimit)
+	if f.session(t, id).Finished() {
+		t.Error("closed too early")
+	}
+	f.now = lastAnswer.Add(idleLimit + time.Second)
+	if got := f.session(t, id).FinishedAt; !got.Equal(lastAnswer) {
+		t.Errorf("finished at %s, want the time of the last answer, %s", got, lastAnswer)
+	}
+}
+
+func TestLongBreakIsNotStudyTime(t *testing.T) {
+	f := newFixture()
+	id := f.start(t)
+	f.now = f.now.Add(20 * time.Minute)
+	f.answer(t, id, 1, correctID)
+	if got := f.session(t, id).Items[0].Answer.Duration; got != maxAnswerDuration {
+		t.Errorf("duration = %s, want %s", got, maxAnswerDuration)
+	}
+}
+
+func TestOptionOrder(t *testing.T) {
+	f := newFixture()
+	order := func(seed int64) []int64 {
+		q, err := f.Question(t.Context(), Item{ShuffleSeed: seed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []int64
+		for _, o := range q.Options {
+			ids = append(ids, o.ID)
+		}
+		return ids
+	}
+
+	first := order(1)
+	if again := order(1); !slices.Equal(first, again) {
+		t.Errorf("same seed gives %v and %v", first, again)
+	}
+	differs := false
+	for seed := range int64(20) {
+		differs = differs || !slices.Equal(first, order(seed))
+	}
+	if !differs {
+		t.Error("the options are never shuffled")
+	}
+}
+
+func TestPercentWithoutAnswers(t *testing.T) {
+	if got := (Score{Total: 3}).Percent(); got != 0 {
+		t.Errorf("Percent() = %d, want 0", got)
+	}
+}

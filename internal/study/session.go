@@ -1,0 +1,107 @@
+// Package study contains the rules of answering questions: which ones to ask,
+// what counts as correct and when a session ends. It knows nothing about SQL
+// or HTTP.
+package study
+
+import (
+	"time"
+
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
+)
+
+// Mode is a way of studying.
+type Mode string
+
+// ModePractice shows the correct answer right after each question.
+const ModePractice Mode = "practice"
+
+// Session is a series of questions that one user works through.
+type Session struct {
+	ID         int64
+	UserID     int64
+	Mode       Mode
+	Subject    question.Subject
+	StartedAt  time.Time
+	FinishedAt time.Time // zero while the session is open
+	Items      []Item
+}
+
+// Item is one question of a session.
+type Item struct {
+	Number      int // position in the session, starting at 1
+	QuestionID  int64
+	ShuffleSeed int64   // decides the order of the options
+	Answer      *Answer // nil until answered
+}
+
+// Answer is what the user chose. Correct is stored and not looked up again, so
+// editing a question later does not rewrite history.
+type Answer struct {
+	OptionID int64 // 0 when the option no longer exists
+	Correct  bool
+	At       time.Time
+	Duration time.Duration
+}
+
+// Finished reports whether the session accepts no more answers.
+func (s Session) Finished() bool { return !s.FinishedAt.IsZero() }
+
+// Item returns the question with the given number.
+func (s Session) Item(number int) (Item, bool) {
+	if number < 1 || number > len(s.Items) {
+		return Item{}, false
+	}
+	return s.Items[number-1], true
+}
+
+// Current returns the first question without an answer. There is none once
+// everything is answered.
+func (s Session) Current() (Item, bool) {
+	for _, item := range s.Items {
+		if item.Answer == nil {
+			return item, true
+		}
+	}
+	return Item{}, false
+}
+
+// Score counts the results so far.
+func (s Session) Score() Score {
+	score := Score{Total: len(s.Items)}
+	for _, item := range s.Items {
+		if item.Answer == nil {
+			continue
+		}
+		score.Answered++
+		if item.Answer.Correct {
+			score.Correct++
+		}
+	}
+	return score
+}
+
+// lastActivity is when the user last did something in this session.
+func (s Session) lastActivity() time.Time {
+	last := s.StartedAt
+	for _, item := range s.Items {
+		if item.Answer != nil && item.Answer.At.After(last) {
+			last = item.Answer.At
+		}
+	}
+	return last
+}
+
+// Score is the result of a session.
+type Score struct {
+	Correct  int
+	Answered int
+	Total    int
+}
+
+// Percent is the share of correct answers among the answered questions.
+func (s Score) Percent() int {
+	if s.Answered == 0 {
+		return 0
+	}
+	return 100 * s.Correct / s.Answered
+}

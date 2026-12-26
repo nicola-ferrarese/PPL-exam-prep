@@ -1,0 +1,26 @@
+{{define "title"}}{{.Data.Name}}{{end}}
+
+{{define "content"}}
+<div class="reading">
+<p class="hint"><a href="/">← {{.T "nav.back"}}</a></p>
+<h1>{{.Data.Name}}</h1>
+<section class="card">
+  <h2>{{.T "practice.title"}}</h2>
+  {{if .Data.QuestionCount}}
+  <p>{{.T "practice.intro"}}</p>
+  <form class="stack" method="post" action="/practice">
+    <input type="hidden" name="subject" value="{{.Data.Slug}}">
+    <label for="count">{{.T "practice.count"}}</label>
+    <select id="count" name="count">
+      {{- range .Data.PracticeLengths}}
+      <option>{{.}}</option>
+      {{- end}}
+    </select>
+    <button class="primary">{{.T "practice.start"}}</button>
+  </form>
+  {{else}}
+  <p>{{.T "home.empty"}}</p>
+  {{end}}
+</section>
+</div>
+{{end}}

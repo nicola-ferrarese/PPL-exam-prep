@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{block "title" .}}{{end}} · {{.T "app.name"}}</title>
+  <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false, "historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
+  {{template "head-title" .}}
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx-2.0.11.min.js" defer></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/">{{.T "app.name"}}</a>
     <form class="languages" method="post" action="/language" aria-label="{{.T "nav.language"}}">
-      <input type="hidden" name="next" value="{{.CurrentURL}}">
+      <input type="hidden" id="current-url" name="next" value="{{.CurrentURL}}">
       {{- range .Languages}}
       <button name="language" value="{{.}}" lang="{{.}}" aria-pressed="{{eq . $.Language}}">{{.}}</button>
       {{- end}}
@@ -22,8 +24,23 @@
     </form>
     {{- end}}
   </header>
-  <main>
-    {{block "content" .}}{{end}}
+  <main id="main">
+    {{template "content" .}}
   </main>
 </body>
 </html>
+
+{{/* Every page defines its own title and content. */}}
+{{define "title"}}{{end}}
+{{define "content"}}{{end}}
+
+{{define "head-title"}}<title>{{template "title" .}} · {{.T "app.name"}}</title>{{end}}
+
+{{/* What HTMX receives instead of the whole page: the content for <main>, the
+     new title, and the address for the language switch. HTMX puts elements
+     with hx-swap-oob ("out of band") where the same id already exists. */}}
+{{define "fragment"}}
+{{template "head-title" .}}
+<input type="hidden" id="current-url" name="next" value="{{.CurrentURL}}" hx-swap-oob="true">
+{{template "content" .}}
+{{end}}

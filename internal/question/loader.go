@@ -94,10 +94,15 @@ func hasSubject(subjects []Subject, slug string) bool {
 	return slices.ContainsFunc(subjects, func(s Subject) bool { return s.Slug == slug })
 }
 
+// IsImageFile reports whether file has the name of a supported image.
+func IsImageFile(file string) bool {
+	return slices.Contains(imageExtensions, strings.ToLower(path.Ext(file)))
+}
+
 // checkImage needs no protection against "../" paths: fs.FS refuses any path
 // outside its root.
 func checkImage(content fs.FS, file string) error {
-	if !slices.Contains(imageExtensions, strings.ToLower(path.Ext(file))) {
+	if !IsImageFile(file) {
 		return fmt.Errorf("%s: format must be one of %s", file, strings.Join(imageExtensions, ", "))
 	}
 	info, err := fs.Stat(content, file)

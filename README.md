@@ -3,8 +3,8 @@
 A web app to study for the PPL theory exam, written in Go. Questions are written
 in Markdown and stored in SQLite. The interface is in Italian and English.
 
-Work in progress: accounts and the question bank work, and the study modes come
-next.
+Work in progress: you can practise by subject. Exam simulation, reviewing
+mistakes and statistics come next.
 
 ## Run it with Docker
 
@@ -58,8 +58,9 @@ To write questions, see [content/README.md](content/README.md).
 | `internal/config` | Settings from environment variables |
 | `internal/question` | Question types, Markdown parser, import rules |
 | `internal/auth` | Accounts, passwords, login sessions |
+| `internal/study` | Rules for study sessions |
 | `internal/i18n` | Interface translations |
 | `internal/store` | SQLite database and migrations |
-| `internal/web` | Routes, middleware, handlers, pages |
+| `internal/web` | Routes, middleware, handlers, pages. `static` includes [HTMX](https://htmx.org) 2.0.11 (0BSD licence) |
 | `content` | Questions in Markdown |
 | `docs/learning` | Notes on the Go concepts used in each milestone |

@@ -4,10 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"net"
+	"os"
 
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/auth"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/config"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/store"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/web"
 )
 
@@ -31,7 +33,9 @@ func runServe(ctx context.Context, cfg config.Config, args []string, sys system)
 		Logger:         logger,
 		Database:       db,
 		Auth:           accounts,
+		Study:          study.NewService(db),
 		Subjects:       db,
+		Content:        os.DirFS(cfg.ContentDir),
 		CookieSecure:   cfg.CookieSecure,
 		SignupEnabled:  cfg.SignupEnabled,
 		TrustedProxies: cfg.TrustedProxies,

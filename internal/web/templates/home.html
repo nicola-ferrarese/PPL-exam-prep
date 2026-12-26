@@ -6,9 +6,11 @@
 {{if .Data}}
 <ul class="subjects">
   {{- range .Data}}
-  <li class="card">
-    <h2>{{.Name}}</h2>
-    <p class="hint">{{$.T "home.questions" .QuestionCount}}</p>
+  <li>
+    <a class="card" href="{{.URL}}">
+      <h2>{{.Name}}</h2>
+      <p class="hint">{{$.T "home.questions" .QuestionCount}}</p>
+    </a>
   </li>
   {{- end}}
 </ul>

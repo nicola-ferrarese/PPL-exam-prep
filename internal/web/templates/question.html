@@ -1,0 +1,61 @@
+{{define "title"}}{{.T "practice.progress" .Data.Number .Data.Score.Total}}{{end}}
+
+{{/* hx-boost turns the links and forms inside into HTMX requests that replace
+     the content of <main>. */}}
+{{define "content"}}
+<article class="reading" hx-boost="true" hx-target="#main">
+  <header class="progress">
+    <div>
+      <p class="hint">{{.Data.SubjectName}}</p>
+      <p><strong>{{.T "practice.progress" .Data.Number .Data.Score.Total}}</strong></p>
+    </div>
+    <p class="hint">{{.T "practice.score" .Data.Score.Correct}}</p>
+    {{- with .Data.FinishURL}}
+    <form method="post" action="{{.}}"><button class="quiet">{{$.T "practice.finish"}}</button></form>
+    {{- end}}
+  </header>
+
+  {{with .Data.Result}}
+  <p class="verdict {{if .Correct}}correct{{else}}wrong{{end}}" role="status" tabindex="-1" autofocus>
+    {{- if .Correct}}✓ {{$.T "practice.correct"}}{{else}}✗ {{$.T "practice.wrong"}}{{end -}}
+  </p>
+  {{end}}
+
+  <section class="card" lang="it">
+    <div class="prompt prose">{{.Data.Prompt}}</div>
+    {{with .Data.Image}}<img class="figure" src="{{.URL}}" alt="{{.Alt}}">{{end}}
+    {{if .Data.Result}}
+    <ul class="options">
+      {{- range .Data.Options}}
+      <li class="option {{if .Marked}}correct{{else if .Chosen}}wrong{{end}}">
+        <span>{{.HTML}}</span>
+        {{- if .Marked}}
+        <small lang="{{$.Language}}">✓ {{$.T "practice.correct_option"}}</small>
+        {{- else if .Chosen}}
+        <small lang="{{$.Language}}">✗ {{$.T "practice.your_option"}}</small>
+        {{- end}}
+      </li>
+      {{- end}}
+    </ul>
+    {{else}}
+    <form class="options" method="post" action="{{.Data.AnswerURL}}">
+      {{- range .Data.Options}}
+      <button class="option" name="option" value="{{.ID}}">{{.HTML}}</button>
+      {{- end}}
+    </form>
+    {{end}}
+  </section>
+
+  {{with .Data.Result}}
+  {{with .Explanation}}
+  <section class="card">
+    <h2>{{$.T "practice.explanation"}}</h2>
+    <div class="prose" lang="it">{{.}}</div>
+  </section>
+  {{end}}
+  <a class="button primary" href="{{.NextURL}}">
+    {{- if .IsLast}}{{$.T "practice.show_summary"}}{{else}}{{$.T "practice.next"}}{{end -}}
+  </a>
+  {{end}}
+</article>
+{{end}}

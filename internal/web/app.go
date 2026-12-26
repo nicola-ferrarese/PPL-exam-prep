@@ -6,6 +6,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -14,6 +15,7 @@ import (
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/auth"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/i18n"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 )
 
 //go:embed static
@@ -41,7 +43,9 @@ type Options struct {
 	Logger   *slog.Logger
 	Database Pinger
 	Auth     *auth.Service
+	Study    *study.Service
 	Subjects SubjectLister
+	Content  fs.FS // for the images
 
 	CookieSecure   bool
 	SignupEnabled  bool
@@ -100,6 +104,13 @@ func (a *app) routes() http.Handler {
 		mux.Handle(pattern, a.identifyVisitor(requireLogin(h)))
 	}
 	private("GET /{$}", a.showHome)
+	private("GET "+imagePrefix+"{path...}", a.showImage)
+	private("GET /subjects/{slug}", a.showSubject)
+	private("POST /practice", a.startPractice)
+	private("GET /practice/{id}", a.showPractice)
+	private("POST /practice/{id}/finish", a.finishPractice)
+	private("GET /practice/{id}/questions/{number}", a.showQuestion)
+	private("POST /practice/{id}/questions/{number}", a.answerQuestion)
 
 	return mux
 }

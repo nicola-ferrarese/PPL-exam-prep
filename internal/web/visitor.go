@@ -75,11 +75,15 @@ func chooseLanguage(r *http.Request, user *auth.User) i18n.Language {
 // requireLogin sends visitors who are not logged in to the login page.
 func requireLogin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if visitorFrom(r).User == nil {
-			http.Redirect(w, r, loginURL(r), http.StatusSeeOther)
+		if visitorFrom(r).User != nil {
+			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, r)
+		if isHTMX(r) {
+			redirectWholePage(w, loginURL(r))
+			return
+		}
+		http.Redirect(w, r, loginURL(r), http.StatusSeeOther)
 	})
 }
 

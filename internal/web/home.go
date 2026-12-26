@@ -9,6 +9,8 @@ import (
 
 // subjectCard is one subject on the home page.
 type subjectCard struct {
+	Slug          string
+	URL           string
 	Name          string
 	QuestionCount int
 }
@@ -22,9 +24,18 @@ func (a *app) showHome(w http.ResponseWriter, r *http.Request) {
 	language := visitorFrom(r).Language
 	cards := make([]subjectCard, len(summaries))
 	for i, s := range summaries {
-		cards[i] = subjectCard{Name: subjectName(s.Subject, language), QuestionCount: s.QuestionCount}
+		cards[i] = newSubjectCard(s, language)
 	}
 	a.render(w, r, http.StatusOK, homePage, cards)
+}
+
+func newSubjectCard(s question.SubjectSummary, language i18n.Language) subjectCard {
+	return subjectCard{
+		Slug:          s.Slug,
+		URL:           subjectURL(s.Slug),
+		Name:          subjectName(s.Subject, language),
+		QuestionCount: s.QuestionCount,
+	}
 }
 
 func subjectName(s question.Subject, language i18n.Language) string {

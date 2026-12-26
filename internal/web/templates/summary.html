@@ -1,0 +1,29 @@
+{{define "title"}}{{.T "summary.title"}}{{end}}
+
+{{define "content"}}
+<div class="reading">
+  <p class="hint">{{.Data.SubjectName}}</p>
+  <h1>{{.T "summary.title"}}</h1>
+  <section class="card">
+    {{if .Data.Answers}}
+    <p class="score">{{.Data.Score.Percent}}%</p>
+    <p class="hint">{{.T "summary.score" .Data.Score.Correct .Data.Score.Answered}}</p>
+    <h2>{{.T "summary.review"}}</h2>
+    <ol class="answers">
+      {{- range .Data.Answers}}
+      <li>
+        <a class="{{if .Correct}}correct{{else}}wrong{{end}}" href="{{.URL}}"
+           aria-label="{{.Number}}: {{if .Correct}}{{$.T "practice.correct"}}{{else}}{{$.T "practice.wrong"}}{{end}}">
+          {{- .Number}} {{if .Correct}}✓{{else}}✗{{end -}}
+        </a>
+      </li>
+      {{- end}}
+    </ol>
+    {{else}}
+    <p>{{.T "summary.none"}}</p>
+    {{end}}
+  </section>
+  <a class="button primary" href="{{.Data.SubjectURL}}">{{.T "summary.again"}}</a>
+  <p class="hint"><a href="/">← {{.T "nav.back"}}</a></p>
+</div>
+{{end}}

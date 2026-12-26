@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/i18n"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/question"
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/store"
+	"github.com/nicola-ferrarese/PPL-exam-prep/internal/study"
 )
 
 const (
@@ -37,10 +39,7 @@ func newTestApp(t *testing.T) Options {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	_, err = db.ReplaceBank(t.Context(), question.Bank{Subjects: []question.Subject{{
-		Slug: "meteorologia", NameIT: "Meteorologia", NameEN: "Meteorology",
-		Exam: question.ExamRules{Questions: 16, Minutes: 20},
-	}}})
+	_, err = db.ReplaceBank(t.Context(), testBank())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +53,37 @@ func newTestApp(t *testing.T) Options {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Options{Logger: slog.New(slog.DiscardHandler), Database: db, Auth: accounts, Subjects: db}
+	return Options{
+		Logger:   slog.New(slog.DiscardHandler),
+		Database: db,
+		Auth:     accounts,
+		Study:    study.NewService(db),
+		Subjects: db,
+		Content: fstest.MapFS{
+			"meteorologia/images/una nube.png": {Data: []byte("picture")},
+			"meteorologia/nubi.md":             {Data: []byte("- [x] the answers")},
+		},
+	}
+}
+
+// testBank has one subject with three questions. All correct options read
+// "Giusta" and all wrong ones "Errata".
+func testBank() question.Bank {
+	bank := question.Bank{Subjects: []question.Subject{{
+		Slug: "meteorologia", NameIT: "Meteorologia", NameEN: "Meteorology",
+		Exam: question.ExamRules{Questions: 16, Minutes: 20},
+	}}}
+	for _, id := range []string{"met-001", "met-002", "met-003"} {
+		bank.Questions = append(bank.Questions, question.Question{
+			ID:              id,
+			SubjectSlug:     "meteorologia",
+			PromptHTML:      "<p>Che <em>nube</em> è?</p>",
+			Image:           &question.Image{Path: "meteorologia/images/una nube.png", Alt: "Una nube"},
+			Options:         []question.Option{{HTML: "Errata"}, {HTML: "Giusta", Correct: true}},
+			ExplanationHTML: "<p>Perché sì.</p>",
+		})
+	}
+	return bank
 }
 
 // browser is an HTTP client that keeps cookies but does not follow redirects,

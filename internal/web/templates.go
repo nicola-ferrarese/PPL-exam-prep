@@ -17,12 +17,15 @@ const layoutFile = "templates/layout.html"
 
 // Pages. Each one fills in the blocks of layout.html.
 const (
-	homePage   = "home.html"
-	loginPage  = "login.html"
-	signupPage = "signup.html"
+	homePage     = "home.html"
+	loginPage    = "login.html"
+	questionPage = "question.html"
+	signupPage   = "signup.html"
+	subjectPage  = "subject.html"
+	summaryPage  = "summary.html"
 )
 
-var pageFiles = []string{homePage, loginPage, signupPage}
+var pageFiles = []string{homePage, loginPage, questionPage, signupPage, subjectPage, summaryPage}
 
 // templateSet maps a page file to its parsed template.
 type templateSet map[string]*template.Template
@@ -58,7 +61,7 @@ func (v view) T(key string, args ...any) string {
 // Languages lists the choices for the language switch.
 func (v view) Languages() []i18n.Language { return i18n.Languages }
 
-// render sends a page. It is rendered in memory first, so that an error
+// render sends a page, or only its changing parts if HTMX asks. It is rendered in memory first, so that an error
 // halfway does not leave the browser with half a page.
 func (a *app) render(w http.ResponseWriter, r *http.Request, status int, page string, data any) {
 	v := view{
@@ -68,8 +71,12 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, status int, page st
 		Data:          data,
 		catalog:       a.catalog,
 	}
+	name := "layout.html"
+	if isHTMX(r) {
+		name = "fragment"
+	}
 	var body bytes.Buffer
-	if err := a.templates[page].ExecuteTemplate(&body, "layout.html", v); err != nil {
+	if err := a.templates[page].ExecuteTemplate(&body, name, v); err != nil {
 		a.serverError(w, r, fmt.Errorf("render %s: %w", page, err))
 		return
 	}

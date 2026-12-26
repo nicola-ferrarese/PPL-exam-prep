@@ -36,7 +36,7 @@ func (s *Store) AccountByUsername(ctx context.Context, username string) (auth.Ac
 	var a auth.Account
 	err := s.db.QueryRowContext(ctx, query, username).
 		Scan(&a.ID, &a.Username, &a.Role, &a.Language, &a.PasswordHash)
-	return a, orNotFound(err)
+	return a, noRowsAs(auth.ErrNotFound, err)
 }
 
 // SetUserLanguage implements auth.Repository.
@@ -62,7 +62,7 @@ func (s *Store) UserBySession(ctx context.Context, tokenHash string, now time.Ti
 	var u auth.User
 	err := s.db.QueryRowContext(ctx, query, tokenHash, now.Unix()).
 		Scan(&u.ID, &u.Username, &u.Role, &u.Language)
-	return u, orNotFound(err)
+	return u, noRowsAs(auth.ErrNotFound, err)
 }
 
 // DeleteLoginSession implements auth.Repository.
@@ -77,11 +77,11 @@ func (s *Store) DeleteExpiredLoginSessions(ctx context.Context, now time.Time) e
 	return err
 }
 
-// orNotFound translates the database's "no rows" into the domain's error, so
+// noRowsAs replaces the database's "no rows" with an error of the domain, so
 // that callers do not depend on database/sql.
-func orNotFound(err error) error {
+func noRowsAs(replacement, err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
-		return auth.ErrNotFound
+		return replacement
 	}
 	return err
 }
