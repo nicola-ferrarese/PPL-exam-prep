@@ -14,6 +14,7 @@ import (
 type visitor struct {
 	User     *auth.User // nil when not logged in
 	Language i18n.Language
+	Theme    theme
 }
 
 // visitorKey is private, so no other package can touch our context value.
@@ -28,7 +29,7 @@ func (a *app) identifyVisitor(next http.Handler) http.Handler {
 			a.serverError(w, r, err)
 			return
 		}
-		v := visitor{User: user, Language: chooseLanguage(r, user)}
+		v := visitor{User: user, Language: chooseLanguage(r, user), Theme: chosenTheme(r)}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), visitorKey{}, v)))
 	})
 }

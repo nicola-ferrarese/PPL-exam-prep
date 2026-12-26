@@ -1,6 +1,8 @@
 {
   "app.name": "PPL exam",
   "nav.language": "Language",
+  "nav.dark": "Dark mode",
+  "nav.light": "Light mode",
   "nav.login": "Log in",
   "nav.logout": "Log out",
   "nav.signup": "Sign up",
@@ -31,6 +33,7 @@
   "practice.continue": "Continue (%d of %d)",
   "practice.replace_hint": "Starting a new one ends this one. The answers you gave stay in your statistics.",
   "practice.all": "All (%d)",
+  "practice.check": "Check answer",
   "practice.skip": "Skip this question",
   "practice.progress": "Question %d of %d",
   "practice.score": "Correct: %d",

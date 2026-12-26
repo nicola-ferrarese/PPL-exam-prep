@@ -23,6 +23,9 @@ Your data is in the folder `data`. It stays there when you stop the app with
 | Exam | A random selection, as many as in the real exam | At the end. 75% passes | Limited, also when you close the page |
 | Mistakes | Those you got wrong the last time | After each question | As in practice |
 
+In a practice, select an option and press "Check answer" to see the result. Until then you can
+change your choice. In an exam you can change your answers until you hand it in.
+
 The numbered boxes above a question lead to every question of the session, and show which ones
 you got right. Click "Questions" to hide them. On a phone they start hidden, and the bar stays at the
 top of the screen.
@@ -37,6 +40,9 @@ either way.
 The questions and their answers come in a different order each time.
 
 A question leaves the mistakes as soon as you answer it correctly, in any mode.
+
+The button ☾ or ☀ at the top switches between dark and light mode, for this device only. Until you use
+it, the app follows the setting of the device.
 
 ## Change the setup
 

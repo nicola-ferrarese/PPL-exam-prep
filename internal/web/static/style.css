@@ -17,6 +17,10 @@
   --error-surface: light-dark(#fdeceb, #3a1c1b);
 }
 
+/* light-dark() above follows color-scheme, so this switches every color. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
 * { box-sizing: border-box; }
 
 body {
@@ -35,6 +39,7 @@ a { color: var(--accent); }
 /* Top bar */
 .topbar {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: .75rem;
   padding: .6rem 1rem;
@@ -42,6 +47,10 @@ a { color: var(--accent); }
   border-bottom: 1px solid var(--line);
 }
 .brand { margin-right: auto; font-weight: 700; text-decoration: none; }
+@media (max-width: 39.99rem) {
+  .topbar { gap: .25rem; }
+  .topbar .quiet { padding-inline: .5rem; }
+}
 
 main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 
@@ -93,6 +102,17 @@ button, .button {
 }
 .quiet { border-color: transparent; color: var(--accent); }
 
+.settings { display: flex; gap: .25rem; }
+theme-switch button { width: 2.75rem; padding: 0; font-size: 1.25rem; }
+/* Show the button for the other theme: here for light pages... */
+theme-switch [value="light"], [data-theme="dark"] theme-switch [value="dark"] { display: none; }
+/* ...and here for dark ones, chosen by the user or by the device. */
+[data-theme="dark"] theme-switch [value="light"] { display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) theme-switch [value="dark"] { display: none; }
+  :root:not([data-theme]) theme-switch [value="light"] { display: inline-block; }
+}
+
 .languages { display: flex; }
 .languages button { min-width: 2.75rem; padding: .3rem; text-transform: uppercase; font-size: .85rem; }
 .languages button:first-of-type { border-radius: .4rem 0 0 .4rem; }
@@ -142,6 +162,13 @@ button, .button {
 }
 button.option { justify-content: flex-start; background: var(--page); }
 button.option:hover { border-color: var(--accent); }
+label.option { justify-content: flex-start; flex-wrap: nowrap; margin: 0; background: var(--page); font-weight: 400; cursor: pointer; }
+label.option:hover { border-color: var(--accent); }
+label.option:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+label.option:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+label.option input { flex: none; width: 1.25rem; min-height: 1.25rem; margin: 0; accent-color: var(--accent); outline: 0; }
+.options .primary { margin-top: .4rem; }
+.options:not(:has(:checked)) .primary { opacity: .55; }
 .htmx-request .option { opacity: .6; pointer-events: none; }
 
 .correct { background: var(--success-surface); color: var(--success); border-color: var(--success); }

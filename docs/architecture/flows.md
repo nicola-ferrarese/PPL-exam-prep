@@ -43,7 +43,7 @@ sequenceDiagram
     participant study as study.Service
     participant store as store.Store
 
-    User->>htmx: choose an option
+    User->>htmx: select an option, then "Check answer"
     htmx->>web: POST /sessions/7/questions/3
     web->>study: Answer(user, 7, 3, option)
     study->>store: Session(user, 7)

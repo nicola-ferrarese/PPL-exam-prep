@@ -97,6 +97,7 @@ func (a *app) routes() http.Handler {
 	public("POST /login", a.login)
 	public("POST /logout", a.logout)
 	public("POST /language", a.setLanguage)
+	public("POST /theme", a.setTheme)
 	if a.SignupEnabled { // otherwise these pages do not exist
 		public("GET /signup", a.showSignup)
 		public("POST /signup", a.signup)

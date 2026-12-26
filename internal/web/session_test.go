@@ -11,7 +11,8 @@ import (
 	"github.com/nicola-ferrarese/PPL-exam-prep/internal/auth"
 )
 
-var optionButton = regexp.MustCompile(`name="option" value="(\d+)"[^>]*>(\w+)<`)
+// An option is a button in an exam and a radio button in a practice.
+var optionButton = regexp.MustCompile(`name="option" value="(\d+)"[^>]*>(?:<span>)?(\w+)<`)
 
 // optionValue returns the form value of the option with the given text.
 func (p page) optionValue(t *testing.T, text string) string {
@@ -81,6 +82,18 @@ func TestOpenQuestionDoesNotRevealTheAnswer(t *testing.T) {
 	b := openBrowser(t, newTestApp(t))
 	body := b.get(b.startPractice() + "/questions/1").body
 	wantNoClues(t, body)
+}
+
+func TestPracticeAsksToCheckTheAnswer(t *testing.T) {
+	b := openBrowser(t, newTestApp(t))
+	first := b.startPractice() + "/questions/1"
+	b.get(first).wantPage(t, http.StatusOK, `<input type="radio" name="option"`)
+	b.get(first).wantPage(t, http.StatusOK, "Controlla la risposta</button>")
+
+	b.answer(first, "Giusta")
+	if strings.Contains(b.get(first).body, "Controlla la risposta") {
+		t.Error("an answered question can be checked again")
+	}
 }
 
 func TestAnswerCannotBeChanged(t *testing.T) {

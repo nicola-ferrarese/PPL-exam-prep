@@ -314,6 +314,25 @@ func TestLanguageSwitch(t *testing.T) {
 	}
 }
 
+func TestThemeSwitch(t *testing.T) {
+	b := openBrowser(t, newTestApp(t))
+	const chosen = "data-theme="
+	if strings.Contains(b.get("/login").body, chosen) {
+		t.Error("without a choice, the page must follow the device")
+	}
+
+	b.post("/theme", url.Values{"theme": {"dark"}, "next": {"/login"}}).wantRedirect(t, "/login")
+	b.get("/login").wantPage(t, http.StatusOK, chosen+`"dark"`)
+	b.login()
+	b.get("/").wantPage(t, http.StatusOK, chosen+`"dark"`)
+	b.post("/theme", url.Values{"theme": {"light"}}).wantRedirect(t, "/")
+	b.get("/").wantPage(t, http.StatusOK, chosen+`"light"`)
+
+	if got := b.post("/theme", url.Values{"theme": {"pink"}}).status; got != http.StatusBadRequest {
+		t.Errorf("unknown theme: status = %d, want 400", got)
+	}
+}
+
 func TestFormsFromOtherSitesAreRefused(t *testing.T) {
 	b := openBrowser(t, newTestApp(t))
 	b.login()

@@ -1,6 +1,8 @@
 {
   "app.name": "Esame PPL",
   "nav.language": "Lingua",
+  "nav.dark": "Modalità scura",
+  "nav.light": "Modalità chiara",
   "nav.login": "Accedi",
   "nav.logout": "Esci",
   "nav.signup": "Registrati",
@@ -31,6 +33,7 @@
   "practice.continue": "Continua (%d su %d)",
   "practice.replace_hint": "Se ne inizi una nuova, questa termina. Le risposte già date restano nelle statistiche.",
   "practice.all": "Tutte (%d)",
+  "practice.check": "Controlla la risposta",
   "practice.skip": "Salta la domanda",
   "practice.progress": "Domanda %d di %d",
   "practice.score": "Corrette: %d",

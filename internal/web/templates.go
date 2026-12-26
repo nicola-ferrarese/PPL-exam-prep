@@ -70,7 +70,7 @@ func parseTemplates() (templateSet, error) {
 // view is what every template receives. Data differs per page.
 type view struct {
 	visitor
-	CurrentURL    string // where to return to after changing the language
+	CurrentURL    string // where to return to after changing the language or theme
 	SignupEnabled bool
 	Data          any
 	catalog       *i18n.Catalog

@@ -43,10 +43,12 @@
       {{- end}}
     </ul>
     {{else}}
+    {{- /* Choosing an option sends nothing yet: the user can still change it. */}}
     <form class="options" method="post" action="{{.Data.AnswerURL}}">
       {{- range .Data.Options}}
-      <button class="option" name="option" value="{{.ID}}">{{.HTML}}</button>
+      <label class="option"><input type="radio" name="option" value="{{.ID}}" required><span>{{.HTML}}</span></label>
       {{- end}}
+      <button class="primary" lang="{{.Language}}">{{.T "practice.check"}}</button>
     </form>
     {{end}}
   </section>
